@@ -42,6 +42,7 @@ export default async function ProductPage({ params }: Params) {
     product: {
       ...detail.product,
       currentPrice: Number(detail.product.currentPrice),
+      availabilityStatus: detail.product.availabilityStatus,
       priceHistory: detail.product.priceHistory.map((row) => ({
         ...row,
         price: Number(row.price),

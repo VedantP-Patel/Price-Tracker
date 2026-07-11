@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import { notFound } from 'next/navigation';
-import { formatAffiliateUrl } from '@/lib/affiliate';
 
 export const dynamic = 'force-dynamic';
 
@@ -92,7 +91,11 @@ export default async function PublicWishlistPage({
           <div className="grid gap-4">
             {items.map((item) => {
               const cur = Number(item.product.currentPrice);
-              const storeUrl = `/api/go?url=${encodeURIComponent(item.product.url)}&store=${item.product.domain}`;
+              const searchUrl = `/api/go?q=${encodeURIComponent(item.product.title)}&store=${encodeURIComponent(item.product.domain)}`;
+              const storeUrl =
+                item.product.availabilityStatus === 'OUT_OF_STOCK' || item.product.availabilityStatus === 'UNKNOWN'
+                  ? searchUrl
+                  : `/api/go?url=${encodeURIComponent(item.product.url)}&store=${item.product.domain}`;
 
               return (
                 <div

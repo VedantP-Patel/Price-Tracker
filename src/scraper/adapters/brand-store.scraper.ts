@@ -58,12 +58,17 @@ export class BrandStoreScraper extends BaseScraper {
       $('meta[property="og:image"]').attr('content') ||
       $('link[rel="image_src"]').attr('href');
 
+    const canonicalUrl =
+      $('link[rel="canonical"]').attr('href') ||
+      $('meta[property="og:url"]').attr('content');
+
     return {
       title,
       currentPrice,
       currency,
       availability: 'IN_STOCK',
-      imageUrl
+      imageUrl,
+      canonicalUrl
     };
   }
 }

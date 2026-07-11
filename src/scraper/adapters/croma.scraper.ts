@@ -87,6 +87,10 @@ export class CromaScraper extends BaseScraper {
       $('img.product-image').first().attr('src') ||
       $('img').first().attr('src');
 
+    const canonicalUrl =
+      $('link[rel="canonical"]').attr('href') ||
+      $('meta[property="og:url"]').attr('content');
+
     return {
       title,
       currentPrice,
@@ -94,6 +98,7 @@ export class CromaScraper extends BaseScraper {
       currency: 'INR',
       availability,
       imageUrl,
+      canonicalUrl,
     };
   }
 }

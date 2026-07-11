@@ -405,7 +405,7 @@ export default function DealsPage() {
             const isComparing = expandedComparisonId === deal.id;
             const isVerifying = verifyingId === deal.id;
             const verifiedMessage = verifiedStatuses[deal.id];
-            const directAsinRedirectUrl = `/api/go?url=${encodeURIComponent(deal.url)}&store=${deal.storeDomain}`;
+            const directAsinRedirectUrl = `/api/go?url=${encodeURIComponent(deal.url)}&q=${encodeURIComponent(deal.searchQuery)}&store=${deal.storeDomain}`;
             const universalInStockRedirectUrl = `/api/go?q=${encodeURIComponent(deal.searchQuery)}&store=${deal.storeDomain}`;
 
             return (

@@ -95,6 +95,10 @@ export class AmazonScraper extends BaseScraper {
                      $('#imgBlkFront').attr('src') ||
                      $('.a-dynamic-image').attr('src');
 
+    const canonicalUrl =
+      $('link[rel="canonical"]').attr('href') ||
+      $('meta[property="og:url"]').attr('content');
+
     // 6. ASIN Extraction from URL
     const asinMatch = context.url.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/i);
     const externalId = asinMatch ? asinMatch[1] : undefined;
@@ -106,6 +110,7 @@ export class AmazonScraper extends BaseScraper {
       currency: context.url.includes('.in') ? 'INR' : 'USD',
       availability,
       imageUrl,
+      canonicalUrl,
       externalId
     };
   }

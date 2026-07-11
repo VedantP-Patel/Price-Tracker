@@ -14,6 +14,7 @@ export interface ScrapedProductData {
   availability: 'IN_STOCK' | 'OUT_OF_STOCK' | 'PRE_ORDER' | 'UNKNOWN';
   imageUrl?: string;
   externalId?: string;
+  canonicalUrl?: string;
   metadata?: Record<string, any>;
 }
 
@@ -124,6 +125,7 @@ export abstract class BaseScraper {
                   ? 'IN_STOCK'
                   : 'OUT_OF_STOCK',
                 imageUrl: Array.isArray(item.image) ? item.image[0] : item.image,
+                canonicalUrl: item.url,
               };
             }
           }
@@ -170,6 +172,7 @@ export abstract class BaseScraper {
       availability: domData.availability || jsonLdData?.availability || 'IN_STOCK',
       imageUrl: domData.imageUrl || jsonLdData?.imageUrl,
       externalId: domData.externalId,
+      canonicalUrl: domData.canonicalUrl || jsonLdData?.canonicalUrl,
     };
   }
 }

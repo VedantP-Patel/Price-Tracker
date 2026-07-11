@@ -7,7 +7,7 @@ export async function GET(request: Request) {
   const query = urlObj.searchParams.get('q');
   const domain = urlObj.searchParams.get('store') || undefined;
 
-  // If a smart search query is passed for guaranteed nationwide in-stock buy page
+  // Guaranteed nationwide in-stock buy page routing
   if (query && domain === 'amazon.in') {
     const amazonTag = process.env.NEXT_PUBLIC_AMAZON_AFFILIATE_TAG || 'pricepulse-21';
     const searchUrl = `https://www.amazon.in/s?k=${encodeURIComponent(query)}&tag=${amazonTag}`;
@@ -20,8 +20,38 @@ export async function GET(request: Request) {
     return NextResponse.redirect(searchUrl);
   }
 
+  if (query && domain === 'croma.com') {
+    const searchUrl = `https://www.croma.com/search/?q=${encodeURIComponent(query)}`;
+    return NextResponse.redirect(searchUrl);
+  }
+
+  if (query) {
+    const amazonTag = process.env.NEXT_PUBLIC_AMAZON_AFFILIATE_TAG || 'pricepulse-21';
+    const fallbackUrl = `https://www.amazon.in/s?k=${encodeURIComponent(query)}&tag=${amazonTag}`;
+    return NextResponse.redirect(fallbackUrl);
+  }
+
   if (!rawTarget) {
     return NextResponse.redirect(new URL('/', request.url));
+  }
+
+  // If rawTarget is an Amazon URL and no query was passed, extract keywords from slug to avoid dead ASIN 404s
+  if ((domain === 'amazon.in' || rawTarget.includes('amazon.')) && !query) {
+    const amazonTag = process.env.NEXT_PUBLIC_AMAZON_AFFILIATE_TAG || 'pricepulse-21';
+    try {
+      const parsedUrl = new URL(rawTarget);
+      const pathParts = parsedUrl.pathname.split('/').filter(Boolean);
+      const slug = pathParts[0] && pathParts[0] !== 'dp' && pathParts[0] !== 'gp'
+        ? pathParts[0].replace(/[-_]/g, ' ')
+        : null;
+
+      if (slug && slug.length > 3) {
+        const smartSearchUrl = `https://www.amazon.in/s?k=${encodeURIComponent(slug)}&tag=${amazonTag}`;
+        return NextResponse.redirect(smartSearchUrl);
+      }
+    } catch {
+      // Fall through to standard formatAffiliateUrl
+    }
   }
 
   try {

@@ -1,5 +1,6 @@
 import { AvailabilityStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { normalizeProductUrl } from '@/lib/platform';
 import { NotificationService } from '@/src/notifications/notification.service';
 import { AmazonScraper } from '@/src/scraper/adapters/amazon.scraper';
 import { BrandStoreScraper } from '@/src/scraper/adapters/brand-store.scraper';
@@ -61,6 +62,7 @@ export async function scrapeAndPersistProduct(productId: string): Promise<{ succ
 
     const durationMs = Date.now() - startTime;
     const availability = castAvailability(result.availability);
+    const canonicalUrl = result.canonicalUrl ? normalizeProductUrl(result.canonicalUrl) : product.normalizedUrl;
 
     await prisma.$transaction(async (tx) => {
       const existing = await tx.product.findUnique({ where: { id: productId } });
@@ -78,6 +80,9 @@ export async function scrapeAndPersistProduct(productId: string): Promise<{ succ
       await tx.product.update({
         where: { id: productId },
         data: {
+          url: canonicalUrl,
+          normalizedUrl: canonicalUrl,
+          domain: new URL(canonicalUrl).hostname.replace(/^www\./, ''),
           title: result.title || existing.title,
           imageUrl: result.imageUrl || existing.imageUrl,
           currentPrice: newPrice,

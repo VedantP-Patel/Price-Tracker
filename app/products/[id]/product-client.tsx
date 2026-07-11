@@ -20,6 +20,7 @@ type Detail = {
     title: string;
     url: string;
     domain: string;
+    availabilityStatus: 'IN_STOCK' | 'OUT_OF_STOCK' | 'PRE_ORDER' | 'UNKNOWN';
     imageUrl?: string | null;
     currentPrice: number;
     priceHistory: { id: string; price: number; scrapedAt: string }[];
@@ -64,6 +65,20 @@ export function ProductClient({ detail }: { detail: Detail }) {
     () => getAiPricePrediction(analytics.current, analytics.lowest, analytics.highest),
     [analytics]
   );
+
+  const buyHref = useMemo(() => {
+    const domain = detail.product.domain.toLowerCase();
+    const searchFallback =
+      domain.includes('amazon') || domain.includes('flipkart') || domain.includes('croma')
+        ? `/api/go?q=${encodeURIComponent(detail.product.title)}&store=${encodeURIComponent(detail.product.domain)}`
+        : null;
+
+    if (detail.product.availabilityStatus !== 'IN_STOCK' && searchFallback) {
+      return searchFallback;
+    }
+
+    return formatAffiliateUrl(detail.product.url, detail.product.domain);
+  }, [detail.product.availabilityStatus, detail.product.domain, detail.product.title, detail.product.url]);
 
   async function save() {
     setSaving(true);
@@ -130,12 +145,12 @@ export function ProductClient({ detail }: { detail: Detail }) {
 
           <div className="flex shrink-0 flex-col sm:flex-row gap-3">
             <a
-              href={formatAffiliateUrl(detail.product.url, detail.product.domain)}
+              href={buyHref}
               target="_blank"
               rel="noreferrer"
               className="btn-primary text-center px-6 py-3"
             >
-              Buy Now at Store ↗
+              {detail.product.availabilityStatus === 'IN_STOCK' ? 'Buy Now at Store ↗' : 'View Live Listing ↗'}
             </a>
           </div>
         </div>

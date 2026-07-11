@@ -66,7 +66,7 @@ export async function POST(request: Request) {
   const product = await prisma.product.upsert({
     where: { normalizedUrl },
     create: {
-      url,
+      url: normalizedUrl,
       normalizedUrl,
       domain: urlObj.hostname.replace(/^www\./, ''),
       title: 'Pending first scrape',
@@ -75,7 +75,7 @@ export async function POST(request: Request) {
       highestPrice: 0
     },
     update: {
-      url
+      url: normalizedUrl
     }
   });
 

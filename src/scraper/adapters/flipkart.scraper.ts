@@ -70,6 +70,10 @@ export class FlipkartScraper extends BaseScraper {
     // 5. Image URL
     const imageUrl = $('img._396cs4, img._2r_T1I').attr('src');
 
+    const canonicalUrl =
+      $('link[rel="canonical"]').attr('href') ||
+      $('meta[property="og:url"]').attr('content');
+
     // 6. Flipkart Serial Number (FSN) extraction from URL parameter `pid=`
     const urlObj = new URL(context.url);
     const externalId = urlObj.searchParams.get('pid') || undefined;
@@ -81,6 +85,7 @@ export class FlipkartScraper extends BaseScraper {
       currency: 'INR',
       availability,
       imageUrl,
+      canonicalUrl,
       externalId
     };
   }
