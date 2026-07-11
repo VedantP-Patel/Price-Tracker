@@ -1,6 +1,7 @@
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import Link from 'next/link';
+import { getAiPricePrediction } from '@/lib/ai-prediction';
 
 dayjs.extend(relativeTime);
 
@@ -39,8 +40,8 @@ function getDomainBadge(domain: string) {
   }
   return {
     label: domain,
-    badge: 'bg-ink/10 text-ink border-ink/30',
-    accent: 'border-l-ink'
+    badge: 'bg-slate-100 text-slate-700 border-slate-200',
+    accent: 'border-l-slate-400'
   };
 }
 
@@ -56,6 +57,8 @@ export function ProductCard({
   const delta = previousPrice ? currentPrice - previousPrice : 0;
   const deltaPct = previousPrice ? (delta / previousPrice) * 100 : 0;
   const storeInfo = getDomainBadge(domain);
+
+  const aiPrediction = getAiPricePrediction(currentPrice, currentPrice, previousPrice || currentPrice);
 
   return (
     <Link
@@ -121,6 +124,12 @@ export function ProductCard({
                 Tracking history active
               </p>
             )}
+
+            <div className="mt-2.5">
+              <span className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-extrabold ${aiPrediction.bgClass} ${aiPrediction.colorClass} border ${aiPrediction.borderClass}`}>
+                🤖 {aiPrediction.badgeLabel}
+              </span>
+            </div>
           </div>
         </div>
       </div>

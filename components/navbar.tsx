@@ -43,6 +43,12 @@ export function Navbar({ user }: { user?: NavbarUser }) {
         {/* Desktop Navigation Links */}
         <div className="hidden items-center gap-6 md:flex">
           <Link
+            href="/deals"
+            className="text-sm font-extrabold text-coral transition hover:opacity-80 flex items-center gap-1"
+          >
+            <span>🔥 Community Deals</span>
+          </Link>
+          <Link
             href={isHome ? '#demo' : '/#demo'}
             className="text-sm font-semibold text-slate-600 transition hover:text-ink"
           >
@@ -126,6 +132,13 @@ export function Navbar({ user }: { user?: NavbarUser }) {
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="card mt-2 flex flex-col gap-4 p-5 md:hidden">
+          <Link
+            href="/deals"
+            onClick={() => setMobileOpen(false)}
+            className="text-sm font-extrabold text-coral"
+          >
+            🔥 Community Deals Feed
+          </Link>
           <Link
             href={isHome ? '#demo' : '/#demo'}
             onClick={() => setMobileOpen(false)}

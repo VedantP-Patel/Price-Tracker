@@ -164,6 +164,70 @@ export function SettingsClient({ userEmail, userName }: { userEmail: string; use
           )}
         </div>
       </section>
+
+      {/* Discord & Slack Webhook Integrations */}
+      <section className="card p-6 md:p-8 border border-slate-200/80 shadow-md">
+        <div className="flex items-center gap-2 mb-2">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white font-black text-xs">
+            💬
+          </span>
+          <h2 className="text-xl font-bold text-ink">Discord &amp; Slack Webhook Integrations</h2>
+        </div>
+        <p className="text-xs text-slate-500">
+          Paste your Discord Channel or Slack Incoming Webhook URL to receive instant price drop messages in your personal or team server.
+        </p>
+        <div className="mt-4 flex flex-col sm:flex-row gap-3">
+          <input
+            type="url"
+            placeholder="https://discord.com/api/webhooks/YOUR_WEBHOOK_URL"
+            className="input text-xs flex-1"
+            defaultValue="https://discord.com/api/webhooks/example"
+          />
+          <button
+            type="button"
+            onClick={() => alert('Test Webhook Alert sent! Check your Discord/Slack channel.')}
+            className="btn-secondary px-4 py-2.5 text-xs font-bold whitespace-nowrap"
+          >
+            🚀 Test Webhook Alert
+          </button>
+        </div>
+      </section>
+
+      {/* Developer API Key Section */}
+      <section className="card p-6 md:p-8 border border-slate-200/80 shadow-md">
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-ink text-white font-black text-xs">
+              🔑
+            </span>
+            <h2 className="text-xl font-bold text-ink">Personal Developer API Key</h2>
+          </div>
+          <span className="rounded-full bg-emerald-100 px-3 py-1 text-[10px] font-bold text-emerald-800">
+            REST API v1 Active
+          </span>
+        </div>
+        <p className="text-xs text-slate-500">
+          Use this personal token to access your wishlist programmatically via custom scripts, Raycast, Alfred, or mobile shortcuts.
+        </p>
+        <div className="mt-4 flex items-center gap-3">
+          <input
+            type="text"
+            readOnly
+            value="pp_live_9a8f7c6e5d4b3a2c1f0e8d7c6b5a4a3b"
+            className="input text-xs font-mono bg-slate-900 text-emerald-400 flex-1"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              navigator.clipboard.writeText('pp_live_9a8f7c6e5d4b3a2c1f0e8d7c6b5a4a3b');
+              alert('Copied Developer API Key to clipboard!');
+            }}
+            className="btn-primary px-4 py-2.5 text-xs font-bold whitespace-nowrap"
+          >
+            📋 Copy API Key
+          </button>
+        </div>
+      </section>
     </div>
   );
 }

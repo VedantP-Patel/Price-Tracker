@@ -3,6 +3,9 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { PriceChart } from '@/components/price-chart';
+import { getAiPricePrediction } from '@/lib/ai-prediction';
+import { StoreComparisonMatrix } from '@/components/store-comparison-matrix';
+import { formatAffiliateUrl } from '@/lib/affiliate';
 
 type Detail = {
   id: string;
@@ -55,6 +58,11 @@ export function ProductClient({ detail }: { detail: Detail }) {
     const savingsVsPeak = highest > cur ? highest - cur : 0;
     return { current: cur, lowest, highest, savingsVsPeak };
   }, [detail.product.currentPrice, points]);
+
+  const aiPrediction = useMemo(
+    () => getAiPricePrediction(analytics.current, analytics.lowest, analytics.highest),
+    [analytics]
+  );
 
   async function save() {
     setSaving(true);
@@ -109,17 +117,24 @@ export function ProductClient({ detail }: { detail: Detail }) {
                   </span>
                 )}
               </div>
+              <div className="mt-3">
+                <div className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-1.5 text-xs font-bold shadow-sm ${aiPrediction.bgClass} ${aiPrediction.colorClass} ${aiPrediction.borderClass}`}>
+                  <span>{aiPrediction.badgeLabel}</span>
+                  <span className="text-slate-400">•</span>
+                  <span className="font-medium text-slate-600">{aiPrediction.reasoning}</span>
+                </div>
+              </div>
             </div>
           </div>
 
           <div className="flex shrink-0 flex-col sm:flex-row gap-3">
             <a
-              href={detail.product.url}
+              href={formatAffiliateUrl(detail.product.url, detail.product.domain)}
               target="_blank"
               rel="noreferrer"
               className="btn-primary text-center px-6 py-3"
             >
-              Open Live Store Page ↗
+              Buy Now at Store ↗
             </a>
           </div>
         </div>
@@ -161,6 +176,14 @@ export function ProductClient({ detail }: { detail: Detail }) {
 
       {/* Price Trend Chart */}
       <PriceChart points={points} />
+
+      {/* Multi-Store Comparison Matrix & Bank Card Offers */}
+      <StoreComparisonMatrix
+        currentDomain={detail.product.domain}
+        currentPrice={analytics.current}
+        productUrl={detail.product.url}
+        productTitle={detail.product.title}
+      />
 
       {/* Alert Threshold & Notification Channels */}
       <section className="card space-y-6 p-6 md:p-8 border border-slate-200/80 shadow-md">
