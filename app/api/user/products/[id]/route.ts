@@ -40,7 +40,8 @@ export async function PATCH(request: Request, { params }: Params) {
   const parsed = updateTrackedItemSchema.safeParse(body);
 
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
+    const errorMsg = parsed.error.issues[0]?.message || 'Invalid product update parameters';
+    return NextResponse.json({ error: errorMsg }, { status: 400 });
   }
 
   const tracked = await prisma.trackedItem.findFirst({

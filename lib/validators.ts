@@ -1,19 +1,24 @@
 import { z } from 'zod';
 
 export const signupSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(8),
-  name: z.string().min(2).max(80).optional()
+  email: z.string().trim().email('Please provide a valid email address'),
+  password: z.string().min(8, 'Password must be at least 8 characters long'),
+  name: z
+    .string()
+    .trim()
+    .max(80, 'Name must not exceed 80 characters')
+    .optional()
+    .or(z.literal(''))
 });
 
 export const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(8)
+  email: z.string().trim().email('Please provide a valid email address'),
+  password: z.string().min(1, 'Password is required')
 });
 
 export const createProductSchema = z.object({
-  url: z.string().url(),
-  targetPrice: z.number().positive().optional(),
+  url: z.string().trim().url('Please provide a valid product URL'),
+  targetPrice: z.number().positive('Target price must be a positive number').optional(),
   targetDropPercent: z.number().positive().max(100).optional()
 });
 

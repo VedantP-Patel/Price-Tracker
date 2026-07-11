@@ -36,7 +36,8 @@ export async function POST(request: Request) {
   const parsed = createProductSchema.safeParse(body);
 
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
+    const errorMsg = parsed.error.issues[0]?.message || 'Invalid product URL or alert parameters';
+    return NextResponse.json({ error: errorMsg }, { status: 400 });
   }
 
   const { url, targetDropPercent, targetPrice } = parsed.data;

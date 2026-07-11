@@ -21,7 +21,8 @@ export async function PATCH(request: Request) {
   const parsed = userSettingsSchema.safeParse(body);
 
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
+    const errorMsg = parsed.error.issues[0]?.message || 'Invalid settings format';
+    return NextResponse.json({ error: errorMsg }, { status: 400 });
   }
 
   const updated = await prisma.user.update({

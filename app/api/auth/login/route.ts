@@ -9,7 +9,8 @@ export async function POST(request: Request) {
   const parsed = loginSchema.safeParse(body);
 
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid credentials' }, { status: 400 });
+    const errorMsg = parsed.error.issues[0]?.message || 'Invalid email or password format';
+    return NextResponse.json({ error: errorMsg }, { status: 400 });
   }
 
   const user = await prisma.user.findUnique({ where: { email: parsed.data.email } });

@@ -9,7 +9,8 @@ export async function POST(request: Request) {
   const parsed = signupSchema.safeParse(body);
 
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
+    const errorMsg = parsed.error.issues[0]?.message || 'Invalid registration details provided';
+    return NextResponse.json({ error: errorMsg }, { status: 400 });
   }
 
   const { email, password, name } = parsed.data;
