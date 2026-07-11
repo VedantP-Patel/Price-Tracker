@@ -4,40 +4,40 @@ import { FormEvent, useState } from 'react';
 
 const SAMPLE_URLS = [
   {
-    label: '🛒 Amazon: Apple iPhone 16 Pro (256GB)',
-    url: 'https://www.amazon.in/Apple-iPhone-16-Pro-256GB/dp/B0DGJ9M8RQ',
-    target: '109990',
+    label: '🎧 Sony WH-1000XM5 Headphones (₹24,989)',
+    url: 'https://www.amazon.in/dp/B09XS7JWHH',
+    target: '22990',
     drop: '10'
   },
   {
-    label: '⚡ Flipkart: Samsung Galaxy S24 Ultra 5G',
-    url: 'https://www.flipkart.com/samsung-galaxy-s24-ultra-5g-titanium-gray-256-gb/p/itm123',
-    target: '94999',
-    drop: '15'
-  },
-  {
-    label: '🏬 Croma: Sony WH-1000XM5 Wireless Headphones',
-    url: 'https://www.croma.com/sony-wh-1000xm5-bluetooth-headset/p/258123',
-    target: '24990',
+    label: '📱 Apple iPhone 15 128GB (₹65,499)',
+    url: 'https://www.amazon.in/dp/B0CHX1W1XY',
+    target: '59999',
     drop: '12'
   },
   {
-    label: '📱 Reliance Digital: LG 55-inch OLED 4K TV',
-    url: 'https://www.reliancedigital.in/lg-55-inch-oled-4k-tv/p/493812',
-    target: '104990',
-    drop: '18'
+    label: '💻 MacBook Air M2 256GB (₹89,990)',
+    url: 'https://www.amazon.in/dp/B0B3ULHVW9',
+    target: '84990',
+    drop: '10'
   },
   {
-    label: '👗 Myntra / Ajio: Nike Air Jordan 1 Low',
-    url: 'https://www.myntra.com/nike-air-jordan-1-low-sneakers/p/984321',
-    target: '8499',
-    drop: '20'
+    label: '🚀 Samsung Galaxy S24 Ultra (₹1,19,999)',
+    url: 'https://www.amazon.in/dp/B0CS5X6D16',
+    target: '109999',
+    drop: '12'
   },
   {
-    label: '💄 Nykaa / Tata CLiQ: Dyson Airwrap Multi-Styler',
-    url: 'https://www.nykaa.com/dyson-airwrap-multi-styler/p/876543',
-    target: '42990',
+    label: '📺 LG 55-inch 4K OLED evo TV (₹1,09,990)',
+    url: 'https://www.amazon.in/dp/B0C3R8Y29N',
+    target: '99990',
     drop: '15'
+  },
+  {
+    label: '🎮 Sony PS5 Slim Console (₹49,990)',
+    url: 'https://www.amazon.in/dp/B0CY5JTTQ6',
+    target: '44990',
+    drop: '10'
   }
 ];
 
