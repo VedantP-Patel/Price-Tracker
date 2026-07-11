@@ -18,22 +18,30 @@ function getJwtSecret(): Uint8Array {
   return new TextEncoder().encode(secret);
 }
 
-export async function createSessionToken(claims: SessionClaims): Promise<string> {
+export async function createSessionToken(
+  claims: SessionClaims,
+  rememberMe: boolean = true
+): Promise<string> {
+  const duration = rememberMe ? '30d' : '1d';
   return new SignJWT({ email: claims.email, name: claims.name })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(claims.sub)
     .setIssuedAt()
-    .setExpirationTime('7d')
+    .setExpirationTime(duration)
     .sign(getJwtSecret());
 }
 
-export async function setSessionCookie(token: string): Promise<void> {
+export async function setSessionCookie(
+  token: string,
+  rememberMe: boolean = true
+): Promise<void> {
+  const maxAge = rememberMe ? 60 * 60 * 24 * 30 : 60 * 60 * 24; // 30 days vs 1 day
   cookies().set(AUTH_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
     path: '/',
-    maxAge: 60 * 60 * 24 * 7
+    maxAge
   });
 }
 
