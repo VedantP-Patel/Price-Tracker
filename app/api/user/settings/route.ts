@@ -9,7 +9,10 @@ export async function GET() {
 
   return NextResponse.json({
     emailNotify: user.emailNotify,
-    pushNotify: user.pushNotify
+    pushNotify: user.pushNotify,
+    whatsappNotify: user.whatsappNotify,
+    smsNotify: user.smsNotify,
+    phone: user.phone || ''
   });
 }
 
@@ -29,12 +32,17 @@ export async function PATCH(request: Request) {
     where: { id: user.id },
     data: {
       emailNotify: parsed.data.emailNotify,
-      pushNotify: parsed.data.pushNotify
+      pushNotify: parsed.data.pushNotify,
+      whatsappNotify: parsed.data.whatsappNotify ?? user.whatsappNotify,
+      smsNotify: parsed.data.smsNotify ?? user.smsNotify
     }
   });
 
   return NextResponse.json({
     emailNotify: updated.emailNotify,
-    pushNotify: updated.pushNotify
+    pushNotify: updated.pushNotify,
+    whatsappNotify: updated.whatsappNotify,
+    smsNotify: updated.smsNotify,
+    phone: updated.phone || ''
   });
 }

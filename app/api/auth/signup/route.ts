@@ -14,7 +14,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: errorMsg }, { status: 400 });
     }
 
-    const { email, password, name } = parsed.data;
+    const { email, password, name, phone } = parsed.data;
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
       return NextResponse.json({ error: 'Email already registered' }, { status: 409 });
@@ -24,7 +24,8 @@ export async function POST(request: Request) {
     const user = await prisma.user.create({
       data: {
         email,
-        name,
+        name: name || null,
+        phone: phone || null,
         passwordHash
       }
     });

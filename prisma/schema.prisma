@@ -41,9 +41,13 @@ model User {
   role             Role              @default(USER)
   avatarUrl        String?
   
+  phone            String?           // Indian Mobile Number (+91)
+  
   // Notification preferences
   emailNotify      Boolean           @default(true)
   pushNotify       Boolean           @default(false)
+  whatsappNotify   Boolean           @default(true)
+  smsNotify        Boolean           @default(false)
   pushSubscriptions PushSubscription[]
   
   // Tracked products relationship
@@ -136,6 +140,8 @@ model TrackedItem {
   // Notification channels for this specific item
   notifyEmail          Boolean   @default(true)
   notifyPush           Boolean   @default(false)
+  notifyWhatsApp       Boolean   @default(true)
+  notifySms            Boolean   @default(false)
   
   // Tracking State & Anti-Spam Cooldown
   isActive             Boolean   @default(true)

@@ -25,6 +25,20 @@ export async function GET() {
     orderBy: { updatedAt: 'desc' }
   });
 
+  // Stale-While-Revalidate: automatically trigger non-blocking background scrape
+  // for any tracked product that hasn't been checked in the last 15 minutes
+  const fifteenMinsAgo = new Date(Date.now() - 15 * 60 * 1000);
+  items.forEach((item) => {
+    if (
+      item.isActive &&
+      (!item.product.lastCheckedAt || item.product.lastCheckedAt < fifteenMinsAgo)
+    ) {
+      scrapeAndPersistProduct(item.productId).catch((err) =>
+        console.error(`SWR background refresh failed for ${item.productId}:`, err)
+      );
+    }
+  });
+
   return NextResponse.json(items);
 }
 

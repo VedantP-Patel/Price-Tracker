@@ -8,11 +8,13 @@ export default function SignupPage() {
   const router = useRouter();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [verificationNotice, setVerificationNotice] = useState(false);
+  const [googleNotice, setGoogleNotice] = useState(false);
 
   // Calculate live password strength
   const passwordStrength = useMemo(() => {
@@ -43,7 +45,7 @@ export default function SignupPage() {
     const response = await fetch('/api/auth/signup', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email, password })
+      body: JSON.stringify({ name, email, phone, password })
     });
 
     setLoading(false);
@@ -90,7 +92,7 @@ export default function SignupPage() {
                 Track Unlimited Products Across All Indian Stores.
               </h2>
               <p className="text-sm text-slate-300 leading-relaxed">
-                Join thousands of shoppers saving money on electronics, fashion, and home appliances.
+                Join thousands of shoppers saving money on electronics, fashion, and home appliances with instant WhatsApp &amp; Email alerts.
               </p>
 
               {/* Feature checklist */}
@@ -105,7 +107,7 @@ export default function SignupPage() {
                   <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400 font-bold">
                     ✓
                   </span>
-                  <span>Instant Email alerts & Web Push notifications</span>
+                  <span>Instant WhatsApp, SMS & Email price drop notifications</span>
                 </div>
                 <div className="flex items-center gap-3 text-xs text-slate-200">
                   <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400 font-bold">
@@ -125,6 +127,53 @@ export default function SignupPage() {
                 <p className="mt-1 text-xs text-slate-500">
                   Start tracking wishlist products in under 30 seconds.
                 </p>
+              </div>
+
+              {/* Google Sign Up Button */}
+              <div className="mb-6">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGoogleNotice(true);
+                    setTimeout(() => setGoogleNotice(false), 5000);
+                  }}
+                  className="w-full flex items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white py-3 text-xs font-bold text-ink shadow-sm hover:bg-slate-50 transition"
+                >
+                  <svg className="h-4 w-4" viewBox="0 0 24 24">
+                    <path
+                      fill="#EA4335"
+                      d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.3 8.9 5 12 5z"
+                    />
+                    <path
+                      fill="#4285F4"
+                      d="M23.5 12.3c0-.8-.1-1.7-.2-2.3H12v4.6h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.9z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.3 14.8c-.2-.7-.4-1.5-.4-2.3s.2-1.6.4-2.3L1.6 7.4C.6 9.4 0 11.6 0 14s.6 4.6 1.6 6.6l3.7-2.9z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.3-6.7-5.2L1.6 16C3.5 19.8 7.4 23 12 23z"
+                    />
+                  </svg>
+                  Sign Up with Google
+                </button>
+              </div>
+
+              {googleNotice && (
+                <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs font-semibold text-blue-900">
+                  ℹ To complete Google Sign-Up, configure your Google OAuth Client ID &amp; Secret in your production environment settings.
+                </div>
+              )}
+
+              <div className="relative mb-6">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-slate-200" />
+                </div>
+                <div className="relative flex justify-center text-[10px] uppercase font-bold text-slate-400">
+                  <span className="bg-white px-3">Or sign up with email &amp; phone</span>
+                </div>
               </div>
 
               {verificationNotice ? (
@@ -164,6 +213,25 @@ export default function SignupPage() {
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@example.com"
                     />
+                  </div>
+
+                  {/* Indian Mobile Number Input */}
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                      Mobile Number (for WhatsApp &amp; SMS Alerts)
+                    </label>
+                    <div className="flex">
+                      <span className="inline-flex items-center rounded-l-xl border border-r-0 border-slate-200 bg-slate-100 px-3 text-xs font-bold text-slate-600">
+                        +91
+                      </span>
+                      <input
+                        className="input rounded-l-none text-sm"
+                        type="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="98765 43210 (optional)"
+                      />
+                    </div>
                   </div>
 
                   <div>

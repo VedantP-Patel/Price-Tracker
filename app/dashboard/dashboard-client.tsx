@@ -99,6 +99,27 @@ export function DashboardClient() {
       });
   }, [items, selectedStore, searchQuery, sortBy]);
 
+  function exportWishlistCsv() {
+    if (!items.length) return;
+    const headers = ['Title', 'Store Domain', 'Current Price (INR)', 'Original Price (INR)', 'Target Price (INR)', 'Store URL'];
+    const rows = items.map((i) => [
+      `"${i.product.title.replace(/"/g, '""')}"`,
+      i.product.domain,
+      i.product.currentPrice,
+      (i.product as any).originalPrice || '',
+      i.targetPrice || '',
+      `"${(i.product as any).url}"`
+    ]);
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `pricepulse_wishlist_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
   return (
     <div className="space-y-8">
       {/* Summary Stats Banner */}
@@ -174,6 +195,14 @@ export function DashboardClient() {
             <option value="drop">Sort: Biggest Drop %</option>
             <option value="price">Sort: Lowest Price</option>
           </select>
+          <button
+            type="button"
+            onClick={exportWishlistCsv}
+            disabled={!items.length}
+            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-ink hover:bg-slate-50 transition shadow-sm disabled:opacity-50"
+          >
+            📥 Export CSV
+          </button>
         </div>
       </div>
 
