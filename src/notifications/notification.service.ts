@@ -10,13 +10,21 @@ import * as webpush from 'web-push';
 
 const prisma = new PrismaClient();
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
+let pushConfigured = false;
 
 if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
-  webpush.setVapidDetails(
-    process.env.VAPID_SUBJECT || 'mailto:support@pricetracker.com',
-    process.env.VAPID_PUBLIC_KEY,
-    process.env.VAPID_PRIVATE_KEY
-  );
+  try {
+    webpush.setVapidDetails(
+      process.env.VAPID_SUBJECT || 'mailto:support@pricetracker.com',
+      process.env.VAPID_PUBLIC_KEY,
+      process.env.VAPID_PRIVATE_KEY
+    );
+    pushConfigured = true;
+  } catch (error) {
+    // Invalid VAPID keys should not break build/runtime for non-push flows.
+    pushConfigured = false;
+    console.warn('Web push disabled: invalid VAPID configuration.');
+  }
 }
 
 const NOTIFICATION_COOLDOWN_HOURS = 24;
@@ -151,7 +159,7 @@ export class NotificationService {
     }
 
     // 2. Dispatch Push Notification via VAPID Web Push
-    if (item.notifyPush) {
+    if (item.notifyPush && pushConfigured) {
       const subscriptions = await prisma.pushSubscription.findMany({
         where: { userId: user.id },
       });
