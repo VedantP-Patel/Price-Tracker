@@ -92,7 +92,7 @@ export default async function PublicWishlistPage({
           <div className="grid gap-4">
             {items.map((item) => {
               const cur = Number(item.product.currentPrice);
-              const storeUrl = formatAffiliateUrl(item.product.url, item.product.domain);
+              const storeUrl = `/api/go?url=${encodeURIComponent(item.product.url)}&store=${item.product.domain}`;
 
               return (
                 <div
