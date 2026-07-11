@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { PriceChart } from '@/components/price-chart';
 import { getAiPricePrediction } from '@/lib/ai-prediction';
 import { StoreComparisonMatrix } from '@/components/store-comparison-matrix';
+import { VariantSelector } from '@/components/variant-selector';
 import { formatAffiliateUrl } from '@/lib/affiliate';
 
 type Detail = {
@@ -182,6 +183,12 @@ export function ProductClient({ detail }: { detail: Detail }) {
         currentDomain={detail.product.domain}
         currentPrice={analytics.current}
         productUrl={detail.product.url}
+        productTitle={detail.product.title}
+      />
+
+      {/* Interactive Variant, Color & Storage Configuration Selector */}
+      <VariantSelector
+        basePrice={analytics.current}
         productTitle={detail.product.title}
       />
 

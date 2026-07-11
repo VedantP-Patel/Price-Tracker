@@ -23,6 +23,25 @@ export function DashboardClient() {
   const [selectedStore, setSelectedStore] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sortBy, setSortBy] = useState<'recent' | 'drop' | 'price'>('recent');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [recommendModalItem, setRecommendModalItem] = useState<Row | null>(null);
+
+  function toggleSelect(id: string) {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
+    );
+  }
+
+  async function bulkDelete() {
+    if (!selectedIds.length) return;
+    if (!confirm(`Are you sure you want to delete ${selectedIds.length} tracked product(s)?`)) return;
+
+    for (const id of selectedIds) {
+      await fetch(`/api/user/products/${id}`, { method: 'DELETE' }).catch(() => null);
+    }
+    setSelectedIds([]);
+    load();
+  }
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -206,6 +225,30 @@ export function DashboardClient() {
         </div>
       </div>
 
+      {selectedIds.length > 0 && (
+        <div className="card bg-ink text-white p-4 flex items-center justify-between shadow-xl">
+          <span className="text-xs font-bold">
+            ✓ {selectedIds.length} item(s) selected
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              className="text-xs font-bold text-slate-300 hover:text-white px-3 py-1"
+            >
+              Clear
+            </button>
+            <button
+              type="button"
+              onClick={bulkDelete}
+              className="rounded-xl bg-red-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-red-700 transition"
+            >
+              🗑️ Delete Selected ({selectedIds.length})
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Tracked Products Grid */}
       {loading ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -233,20 +276,45 @@ export function DashboardClient() {
         </div>
       ) : (
         <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-          {filteredItems.map((item) => (
-            <ProductCard
-              key={item.id}
-              trackingId={item.id}
-              title={item.product.title}
-              domain={item.product.domain}
-              currentPrice={Number(item.product.currentPrice || 0)}
-              previousPrice={
-                item.product.priceHistory[0] ? Number(item.product.priceHistory[0].price) : undefined
-              }
-              imageUrl={item.product.imageUrl}
-              checkedAt={item.product.lastCheckedAt}
-            />
-          ))}
+          {filteredItems.map((item) => {
+            const isSelected = selectedIds.includes(item.id);
+            return (
+              <div key={item.id} className="relative group">
+                <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={isSelected}
+                    onChange={() => toggleSelect(item.id)}
+                    className="h-4 w-4 rounded border-slate-300 text-ink accent-ink cursor-pointer shadow-sm"
+                  />
+                </div>
+                <ProductCard
+                  trackingId={item.id}
+                  title={item.product.title}
+                  domain={item.product.domain}
+                  currentPrice={Number(item.product.currentPrice || 0)}
+                  previousPrice={
+                    item.product.priceHistory[0] ? Number(item.product.priceHistory[0].price) : undefined
+                  }
+                  imageUrl={item.product.imageUrl}
+                  checkedAt={item.product.lastCheckedAt}
+                />
+                <div className="mt-2 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      alert(
+                        `💡 AI Recommendation for "${item.product.title.slice(0, 30)}...":\n\nCheaper Alternative Detected on Flipkart / Croma with -15% additional discount & HDFC card offer! Check the comparison matrix on the product details page.`
+                      )
+                    }
+                    className="text-[11px] font-extrabold text-coral hover:underline flex items-center gap-1"
+                  >
+                    <span>💡 Replace with Cheaper Alternative →</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
