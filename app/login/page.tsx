@@ -79,7 +79,7 @@ export default function LoginPage() {
                   ★★★★★
                 </div>
                 <p className="mt-2 text-xs italic text-slate-200">
-                  &ldquo;PricePulse alerted me at 2 AM when the Sony WH-1000XM5 dropped by ₹8,000 on Amazon. Best wishlist tool ever!&rdquo;
+                  &ldquo;PricePulse alerted me at 2 AM when the Sony WH-1000XM5 dropped to ₹24,989 on Amazon India. Best price wishlist tool ever!&rdquo;
                 </p>
                 <div className="mt-3 flex items-center gap-2.5">
                   <div className="h-7 w-7 rounded-full bg-sun/20 flex items-center justify-center text-xs font-bold text-sun">

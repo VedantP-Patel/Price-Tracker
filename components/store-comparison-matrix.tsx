@@ -25,8 +25,8 @@ export function StoreComparisonMatrix({
       inStock: true,
       badge: 'Official Appario / SuperComNet',
       url: currentDomain.includes('amazon')
-        ? formatAffiliateUrl(productUrl, 'amazon.in')
-        : `https://www.amazon.in/s?k=${encodeURIComponent(productTitle.slice(0, 45))}`
+        ? `/api/go?url=${encodeURIComponent(productUrl)}&store=amazon.in`
+        : `/api/go?q=${encodeURIComponent(productTitle.slice(0, 45))}&store=amazon.in`
     },
     {
       name: 'Flipkart',
@@ -36,8 +36,8 @@ export function StoreComparisonMatrix({
       inStock: true,
       badge: 'Flipkart Assured Seller',
       url: currentDomain.includes('flipkart')
-        ? formatAffiliateUrl(productUrl, 'flipkart.com')
-        : `https://www.flipkart.com/search?q=${encodeURIComponent(productTitle.slice(0, 45))}`
+        ? `/api/go?url=${encodeURIComponent(productUrl)}&store=flipkart.com`
+        : `/api/go?q=${encodeURIComponent(productTitle.slice(0, 45))}&store=flipkart.com`
     },
     {
       name: 'Croma Retail',
@@ -47,7 +47,7 @@ export function StoreComparisonMatrix({
       inStock: true,
       badge: 'Tata Group Trusted',
       url: currentDomain.includes('croma')
-        ? productUrl
+        ? `/api/go?url=${encodeURIComponent(productUrl)}&store=croma.com`
         : `https://www.croma.com/search/?q=${encodeURIComponent(productTitle.slice(0, 40))}`
     },
     {
