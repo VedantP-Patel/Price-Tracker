@@ -1,51 +1,29 @@
-'use client';
+import { redirect } from 'next/navigation';
+import { getSessionUser } from '@/lib/auth';
+import { Navbar } from '@/components/navbar';
+import { Footer } from '@/components/footer';
+import { SettingsClient } from './settings-client';
 
-import { useEffect, useState } from 'react';
-
-export default function SettingsPage() {
-  const [emailNotify, setEmailNotify] = useState(true);
-  const [pushNotify, setPushNotify] = useState(false);
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    fetch('/api/user/settings')
-      .then((res) => res.json())
-      .then((data) => {
-        setEmailNotify(Boolean(data.emailNotify));
-        setPushNotify(Boolean(data.pushNotify));
-      })
-      .catch(() => {
-        setEmailNotify(true);
-        setPushNotify(false);
-      });
-  }, []);
-
-  async function save() {
-    setSaving(true);
-    await fetch('/api/user/settings', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ emailNotify, pushNotify })
-    });
-    setSaving(false);
+export default async function SettingsPage() {
+  const user = await getSessionUser();
+  if (!user) {
+    redirect('/login');
   }
 
   return (
-    <main className="mx-auto max-w-3xl p-6 pb-16">
-      <section className="card space-y-4 p-5">
-        <h1 className="text-2xl font-black">Settings</h1>
-        <label className="inline-flex items-center gap-2 text-sm font-semibold">
-          <input type="checkbox" checked={emailNotify} onChange={(e) => setEmailNotify(e.target.checked)} />
-          Email notifications
-        </label>
-        <label className="inline-flex items-center gap-2 text-sm font-semibold">
-          <input type="checkbox" checked={pushNotify} onChange={(e) => setPushNotify(e.target.checked)} />
-          Push notifications
-        </label>
-        <button className="btn-primary" onClick={save} disabled={saving}>
-          {saving ? 'Saving...' : 'Save preferences'}
-        </button>
-      </section>
-    </main>
+    <div className="min-h-screen flex flex-col justify-between">
+      <Navbar user={user} />
+
+      <main className="flex-1 mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
+        <header className="mb-6">
+          <p className="text-xs uppercase tracking-[0.2em] font-bold text-slate-500">Account Configuration</p>
+          <h1 className="text-3xl font-black text-ink">Notification Preferences</h1>
+        </header>
+
+        <SettingsClient userEmail={user.email} userName={user.name} />
+      </main>
+
+      <Footer />
+    </div>
   );
 }

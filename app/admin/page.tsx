@@ -1,6 +1,8 @@
 import dayjs from 'dayjs';
 import { redirect } from 'next/navigation';
 import { AdminFailuresTable } from '@/components/admin-failures-table';
+import { Navbar } from '@/components/navbar';
+import { Footer } from '@/components/footer';
 import { getSessionUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 
@@ -41,11 +43,14 @@ export default async function AdminPage() {
   const statusCountMap = new Map(scrapeLogStats.map((row) => [row.status, row._count._all]));
 
   return (
-    <main className="mx-auto max-w-6xl p-6 pb-16">
-      <header className="mb-6">
-        <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Admin</p>
-        <h1 className="text-3xl font-black">Monitoring</h1>
-      </header>
+    <div className="min-h-screen flex flex-col justify-between">
+      <Navbar user={user} />
+
+      <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-8 sm:px-6">
+        <header className="mb-6">
+          <p className="text-xs uppercase tracking-[0.2em] font-bold text-coral">System Administration</p>
+          <h1 className="text-3xl font-black text-ink">Monitoring & Scrape Logs</h1>
+        </header>
 
       <section className="mb-6 grid gap-4 md:grid-cols-4">
         <article className="card p-4">
@@ -132,6 +137,9 @@ export default async function AdminPage() {
           },
         }))}
       />
-    </main>
+      </main>
+
+      <Footer />
+    </div>
   );
 }
