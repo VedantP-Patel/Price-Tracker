@@ -1,0 +1,201 @@
+// ============================================================================
+// Multi-Platform Price Tracker - Production Prisma Schema
+// Database: PostgreSQL
+// ============================================================================
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum AvailabilityStatus {
+  IN_STOCK
+  OUT_OF_STOCK
+  PRE_ORDER
+  UNKNOWN
+}
+
+enum ScrapeStatus {
+  SUCCESS
+  FAILED
+  BLOCKED
+  CAPTCHA
+  PAGE_NOT_FOUND
+}
+
+model User {
+  id               String            @id @default(uuid())
+  email            String            @unique
+  passwordHash     String?           // Nullable if using OAuth providers
+  name             String?
+  role             Role              @default(USER)
+  avatarUrl        String?
+  
+  // Notification preferences
+  emailNotify      Boolean           @default(true)
+  pushNotify       Boolean           @default(false)
+  pushSubscriptions PushSubscription[]
+  
+  // Tracked products relationship
+  trackedItems     TrackedItem[]
+  notifications    Notification[]
+  
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([email])
+}
+
+model Notification {
+  id          String   @id @default(uuid())
+  userId      String
+  productId   String
+  type        String
+  title       String
+  message     String
+  read        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([productId, createdAt(sort: Desc)])
+}
+
+model PushSubscription {
+  id          String   @id @default(uuid())
+  userId      String
+  endpoint    String   @unique
+  p256dh      String
+  auth        String
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Product {
+  id                 String             @id @default(uuid())
+  url                String             @unique
+  normalizedUrl      String             @unique // Cleaned URL without tracking params
+  domain             String             // e.g., amazon.in, flipkart.com, croma.com, apple.com
+  externalId         String?            // e.g., ASIN for Amazon, FSN for Flipkart
+  
+  title              String
+  description        String?
+  imageUrl           String?
+  currency           String             @default("INR")
+  
+  // Current Live State
+  currentPrice       Decimal            @db.Decimal(10, 2)
+  originalPrice      Decimal?           @db.Decimal(10, 2) // MRP / Strikethrough price
+  availabilityStatus AvailabilityStatus @default(UNKNOWN)
+  
+  // Historic Aggregates (Updated via worker after each scrape)
+  lowestPrice        Decimal            @db.Decimal(10, 2)
+  highestPrice       Decimal            @db.Decimal(10, 2)
+  
+  lastCheckedAt      DateTime?
+  lastSuccessAt      DateTime?
+  consecutiveErrors  Int                @default(0)
+  
+  // Relationships
+  trackedBy          TrackedItem[]
+  priceHistory       PriceHistory[]
+  scrapeLogs         ScrapeJobLog[]
+  notifications      Notification[]
+  
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  @@index([domain, lastCheckedAt])
+  @@index([normalizedUrl])
+}
+
+model TrackedItem {
+  id                   String    @id @default(uuid())
+  userId               String
+  productId            String
+  
+  // User Alert Thresholds
+  targetPrice          Decimal?  @db.Decimal(10, 2) // e.g., Notify if <= 45000.00
+  thresholdPercentDrop Decimal?  @db.Decimal(5, 2)  // e.g., Notify if drops by >= 10.00%
+  
+  // Notification channels for this specific item
+  notifyEmail          Boolean   @default(true)
+  notifyPush           Boolean   @default(false)
+  
+  // Tracking State & Anti-Spam Cooldown
+  isActive             Boolean   @default(true)
+  lastNotifiedAt       DateTime?
+  lastNotifiedPrice    Decimal?  @db.Decimal(10, 2)
+  
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product              Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@unique([userId, productId])
+  @@index([productId, isActive])
+  @@index([userId, isActive])
+}
+
+model PriceHistory {
+  id            String             @id @default(uuid())
+  productId     String
+  price         Decimal            @db.Decimal(10, 2)
+  originalPrice Decimal?           @db.Decimal(10, 2)
+  currency      String             @default("INR")
+  availability  AvailabilityStatus @default(IN_STOCK)
+  
+  scrapedAt     DateTime           @default(now())
+  
+  product       Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, scrapedAt(sort: Desc)])
+}
+
+model ScrapeJobLog {
+  id             String       @id @default(uuid())
+  productId      String
+  status         ScrapeStatus
+  httpStatusCode Int?
+  durationMs     Int
+  proxyUsed      String?
+  errorMessage   String?      @db.Text
+  parserVersion  String?
+  createdAt      DateTime     @default(now())
+
+  product        Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, createdAt(sort: Desc)])
+  @@index([status, createdAt])
+}
+
+model CronRunLog {
+  id           String   @id @default(uuid())
+  trigger      String
+  status       String   // RUNNING, SUCCESS, PARTIAL_SUCCESS, FAILED
+  processed    Int      @default(0)
+  success      Int      @default(0)
+  failed       Int      @default(0)
+  durationMs   Int?
+  errorSummary String?  @db.Text
+  startedAt    DateTime @default(now())
+  finishedAt   DateTime?
+
+  @@index([startedAt(sort: Desc)])
+  @@index([status, startedAt(sort: Desc)])
+}

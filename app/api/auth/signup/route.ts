@@ -1,0 +1,34 @@
+import bcrypt from 'bcryptjs';
+import { NextResponse } from 'next/server';
+import { createSessionToken, setSessionCookie } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+import { signupSchema } from '@/lib/validators';
+
+export async function POST(request: Request) {
+  const body = await request.json().catch(() => null);
+  const parsed = signupSchema.safeParse(body);
+
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
+  }
+
+  const { email, password, name } = parsed.data;
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) {
+    return NextResponse.json({ error: 'Email already registered' }, { status: 409 });
+  }
+
+  const passwordHash = await bcrypt.hash(password, 10);
+  const user = await prisma.user.create({
+    data: {
+      email,
+      name,
+      passwordHash
+    }
+  });
+
+  const token = await createSessionToken({ sub: user.id, email: user.email, name: user.name || undefined });
+  await setSessionCookie(token);
+
+  return NextResponse.json({ id: user.id, email: user.email, name: user.name }, { status: 201 });
+}
