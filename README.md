@@ -49,10 +49,10 @@ npm install
 cp .env.example .env
 ```
 
-3. Start PostgreSQL + Redis (recommended via Docker Compose):
+3. Start PostgreSQL database (Redis is 100% Optional - Free Database Cron mode is enabled by default):
 
 ```bash
-docker compose up -d postgres redis
+docker compose up -d postgres
 ```
 
 4. Push Prisma schema and generate client:
@@ -62,13 +62,13 @@ npm run prisma:push
 npm run prisma:generate
 ```
 
-5. Run the web app:
+5. Run the web app (100% Free - no paid proxies or Redis required):
 
 ```bash
 npm run dev
 ```
 
-6. Run the worker in another terminal:
+6. (Optional) If running standalone worker with Redis:
 
 ```bash
 npm run worker

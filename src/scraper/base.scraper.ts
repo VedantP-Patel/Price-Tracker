@@ -26,13 +26,21 @@ export interface ScraperContext {
   timeoutMs: number;
 }
 
+// Free Open-Source User-Agent Pool (100% Free alternative to paid residential proxies)
+const FREE_USER_AGENTS = [
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:126.0) Gecko/20100101 Firefox/126.0',
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4.1 Safari/605.1.15',
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+  'Mozilla/5.0 (Linux; Android 14; SM-S928B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.6422.113 Mobile Safari/537.36'
+];
+
 export abstract class BaseScraper {
   abstract readonly platformName: string;
   abstract readonly supportedDomains: string[];
 
-  /**
-   * Determines if this scraper handles the given URL domain.
-   */
   canHandle(url: string): boolean {
     try {
       const hostname = new URL(url).hostname.replace(/^www\./, '');
@@ -42,51 +50,41 @@ export abstract class BaseScraper {
     }
   }
 
-  /**
-   * Main entry point to scrape product data.
-   */
   async scrape(context: ScraperContext): Promise<ScrapedProductData> {
     const html = await this.fetchHtml(context);
     const $ = cheerio.load(html);
 
-    // Step 1: Attempt Universal JSON-LD / Schema.org extraction
+    // Step 1: Universal Free JSON-LD Schema.org extraction
     const jsonLdData = this.extractJsonLd($);
 
-    // Step 2: Attempt Platform-Specific DOM Parsing
+    // Step 2: Universal Free Open-Graph & Twitter Card Meta Tag extraction
+    const metaTagData = this.extractMetaTags($);
+
+    // Step 3: Attempt Platform-Specific DOM Parsing
     const domData = await this.parseDom($, context);
 
-    // Step 3: Merge data with precedence: DOM specific > JSON-LD > Fallbacks
-    return this.mergeScrapedData(domData, jsonLdData);
+    // Step 4: Merge data with precedence: DOM specific > JSON-LD > Free Meta Tags
+    return this.mergeScrapedData(domData, jsonLdData || metaTagData);
   }
 
-  /**
-   * Fetches HTML using rotating proxies, realistic browser headers, and rate limit awareness.
-   */
   protected async fetchHtml(context: ScraperContext): Promise<string> {
+    // Free User-Agent Rotation (pick random realistic browser header)
+    const randomUserAgent = FREE_USER_AGENTS[Math.floor(Math.random() * FREE_USER_AGENTS.length)];
+
     const headers: Record<string, string> = {
-      'User-Agent': context.userAgent,
+      'User-Agent': context.userAgent || randomUserAgent,
       'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
       'Accept-Language': 'en-US,en;q=0.9',
       'Accept-Encoding': 'gzip, deflate, br',
       'Cache-Control': 'no-cache',
       'Pragma': 'no-cache',
-      'Sec-Ch-Ua': '"Chromium";v="124", "Google Chrome";v="124", "Not-A.Brand";v="99"',
-      'Sec-Ch-Ua-Mobile': '?0',
-      'Sec-Ch-Ua-Platform': '"Windows"',
-      'Sec-Fetch-Dest': 'document',
-      'Sec-Fetch-Mode': 'navigate',
-      'Sec-Fetch-Site': 'none',
-      'Sec-Fetch-User': '?1',
       'Upgrade-Insecure-Requests': '1',
     };
 
-    const fetchOptions: RequestInit = {
+    const response = await fetch(context.url, {
       method: 'GET',
       headers,
-    };
-
-    // If proxy dispatcher is configured, handle proxy injection
-    const response = await fetch(context.url, fetchOptions);
+    });
 
     if (response.status === 403 || response.status === 429 || response.status === 503) {
       throw new Error(`SCRAPE_BLOCKED_HTTP_${response.status}`);
@@ -97,6 +95,36 @@ export abstract class BaseScraper {
     }
 
     return await response.text();
+  }
+
+  /**
+   * Free Open-Graph & Twitter Card Meta Tag Extractor
+   * Works on e-commerce sites without requiring complex JavaScript execution or paid proxies.
+   */
+  protected extractMetaTags($: cheerio.CheerioAPI): Partial<ScrapedProductData> | null {
+    try {
+      const ogTitle = $('meta[property="og:title"]').attr('content') || $('title').text();
+      const ogImage = $('meta[property="og:image"]').attr('content');
+      const ogPrice = $('meta[property="og:price:amount"]').attr('content')
+        || $('meta[property="product:price:amount"]').attr('content')
+        || $('meta[name="twitter:data1"]').attr('content');
+
+      if (ogPrice) {
+        const parsedPrice = parseFloat(ogPrice.replace(/[^0-9.]/g, ''));
+        if (!isNaN(parsedPrice) && parsedPrice > 0) {
+          return {
+            title: ogTitle,
+            currentPrice: parsedPrice,
+            currency: 'INR',
+            availability: 'IN_STOCK',
+            imageUrl: ogImage,
+          };
+        }
+      }
+    } catch {
+      // Ignore meta tag errors
+    }
+    return null;
   }
 
   /**

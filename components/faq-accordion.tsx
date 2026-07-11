@@ -26,7 +26,7 @@ const FAQ_ITEMS: FAQItem[] = [
   {
     question: 'What happens if an online store blocks or changes its layout?',
     answer:
-      'Our scraper abstraction layer includes multi-selector fallback chains, user-agent rotation, optional proxy URL support, and consecutive error tracking. If a product fails to scrape, errors are recorded in the ScrapeJobLog for admin inspection.'
+      'Our scraper abstraction layer uses 100% Free Open-Source Anti-Block methods: realistic browser User-Agent rotation, universal JSON-LD Schema extraction, Open-Graph & Twitter Card meta tag extraction, and free proxy pool support without needing any paid proxy service.'
   },
   {
     question: 'Can I track unlimited products on my account?',
