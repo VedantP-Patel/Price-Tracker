@@ -47,6 +47,24 @@ export class AmazonScraper extends BaseScraper {
       }
     }
 
+    // 2b. JSON-LD fallback for Amazon Price & Title accuracy
+    if (!currentPrice || currentPrice === 0) {
+      $('script[type="application/ld+json"]').each((_, elem) => {
+        try {
+          const jsonText = $(elem).html();
+          if (jsonText) {
+            const parsed = JSON.parse(jsonText);
+            if (parsed && parsed.offers && parsed.offers.price) {
+              const num = Number(parsed.offers.price);
+              if (num > 0) currentPrice = num;
+            }
+          }
+        } catch {
+          // ignore invalid json-ld
+        }
+      });
+    }
+
     // 3. Extract MRP / Original Price
     const originalPriceSelectors = [
       '#corePriceDisplay_desktop_feature_div .a-text-price .a-offscreen',
