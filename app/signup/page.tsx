@@ -134,8 +134,7 @@ export default function SignupPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    setGoogleNotice(true);
-                    setTimeout(() => setGoogleNotice(false), 5000);
+                    window.location.href = '/api/auth/google';
                   }}
                   className="w-full flex items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white py-3 text-xs font-bold text-ink shadow-sm hover:bg-slate-50 transition"
                 >

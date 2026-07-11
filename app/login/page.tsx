@@ -38,8 +38,7 @@ export default function LoginPage() {
   }
 
   function handleGoogleSignIn() {
-    setGoogleNotice(true);
-    setTimeout(() => setGoogleNotice(false), 5000);
+    window.location.href = '/api/auth/google';
   }
 
   return (
