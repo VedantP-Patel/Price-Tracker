@@ -95,6 +95,12 @@ async def _fetch_with_playwright(url: str, timeout_ms: int) -> str:
             await browser.close()
 
 
+@app.get("/")
+@app.head("/")
+async def root():
+    return {"status": "ok", "service": "pricepulse-scraper"}
+
+
 @app.get("/health")
 async def health():
     return {
