@@ -1,150 +1,141 @@
 import Link from 'next/link';
+import { ExternalLink, Lock, Package } from 'lucide-react';
+import { getSessionUser } from '@/lib/auth';
+import { Footer } from '@/components/footer';
+import { Navbar } from '@/components/navbar';
 import { prisma } from '@/lib/prisma';
-import { notFound } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
 export default async function PublicWishlistPage({
-  params
+  params,
 }: {
-  params: { userId: string };
+  params: Promise<{ userId: string }>;
 }) {
-  let user = null;
-  try {
-    user = await prisma.user.findUnique({
-      where: { id: params.userId },
-      include: {
+  const [{ userId }, viewer] = await Promise.all([params, getSessionUser()]);
+
+  const owner = await prisma.user
+    .findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        name: true,
+        isWishlistPublic: true,
         trackedItems: {
           where: { isActive: true },
-          include: {
-            product: true
-          }
-        }
-      }
-    });
-  } catch {
-    user = null;
-  }
+          include: { product: true },
+          orderBy: { updatedAt: 'desc' },
+        },
+      },
+    })
+    .catch(() => null);
 
-  // Fallback demo wishlist if user id is demo or user not found
-  const isDemo = !user || params.userId === 'demo';
-  const displayName = user?.name || (isDemo ? 'Vedant Patel' : 'PricePulse User');
-  const items = user?.trackedItems || [];
+  const isOwner = viewer?.id === owner?.id;
+  const visible = Boolean(owner && (owner.isWishlistPublic || isOwner));
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-br from-slate-50 via-white to-slate-100">
-      <header className="border-b border-slate-200/80 bg-white/80 backdrop-blur-md sticky top-0 z-30">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-ink text-white font-black shadow-sm">
-              PP
-            </div>
-            <span className="text-xl font-black tracking-tight text-ink">PricePulse Wishlist</span>
-          </Link>
-          <Link href="/signup" className="btn-primary px-4 py-2 text-xs font-bold">
-            Create Your Free Wishlist →
-          </Link>
-        </div>
-      </header>
+    <div className="flex min-h-screen flex-col">
+      <Navbar user={viewer} />
 
-      <main className="flex-1 mx-auto max-w-5xl w-full px-4 py-10 sm:px-6">
-        {/* Wishlist Header Card */}
-        <div className="card p-8 bg-white border border-slate-200/80 shadow-xl mb-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-coral to-amber-500 text-white text-2xl font-black shadow-md">
-                🎁
-              </div>
-              <div>
-                <span className="inline-block rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-slate-600 mb-1.5">
-                  Public Gift &amp; Wishlist Profile
-                </span>
-                <h1 className="text-2xl sm:text-3xl font-black text-ink">
-                  {displayName}&apos;s Tracked Wishlist
-                </h1>
-                <p className="text-xs text-slate-500 mt-1">
-                  Updated automatically every 15 minutes by PricePulse automated price protection engine.
-                </p>
-              </div>
-            </div>
-            <div className="text-right">
-              <span className="inline-block rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-1.5 text-xs font-bold text-emerald-800">
-                ✓ {items.length} Active Items
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Wishlist Items List */}
-        {items.length === 0 ? (
-          <div className="card p-12 text-center border border-slate-200/80 bg-white">
-            <p className="text-4xl mb-3">🛍️</p>
-            <h3 className="text-lg font-black text-ink">This wishlist is currently empty</h3>
-            <p className="text-xs text-slate-500 mt-1">
-              Add products on Amazon India, Flipkart, or Croma to start tracking price drops!
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6">
+        {!owner ? (
+          <div className="surface-card p-12 text-center">
+            <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+              Wishlist not found
+            </h1>
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+              Check the URL or create your own tracked watchlist.
             </p>
-            <Link href="/" className="btn-primary inline-block mt-6 px-6 py-2.5 text-xs">
-              Explore PricePulse Home
+            <Link href="/signup" className="btn-primary mt-6 inline-flex text-xs">
+              Start Tracking Free
             </Link>
           </div>
+        ) : !visible ? (
+          <div className="surface-card p-12 text-center">
+            <Lock className="mx-auto h-8 w-8 text-slate-400" />
+            <h1 className="mt-3 text-xl font-bold text-slate-900 dark:text-slate-100">
+              This wishlist is private
+            </h1>
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+              The owner has not enabled public sharing in their settings.
+            </p>
+          </div>
         ) : (
-          <div className="grid gap-4">
-            {items.map((item) => {
-              const cur = Number(item.product.currentPrice);
-              const searchUrl = `/api/go?q=${encodeURIComponent(item.product.title)}&store=${encodeURIComponent(item.product.domain)}`;
-              const storeUrl =
-                item.product.availabilityStatus === 'OUT_OF_STOCK' || item.product.availabilityStatus === 'UNKNOWN'
-                  ? searchUrl
-                  : `/api/go?url=${encodeURIComponent(item.product.url)}&store=${item.product.domain}`;
+          <div className="space-y-6">
+            <div className="surface-card flex flex-col justify-between gap-4 p-6 sm:flex-row sm:items-center">
+              <div>
+                <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">
+                  {owner.name || 'PricePulse Member'}&apos;s Wishlist
+                </h1>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {owner.trackedItems.length} active tracked items
+                </p>
+              </div>
+              <Link href="/signup" className="btn-primary text-xs">
+                Create Your Own Watchlist
+              </Link>
+            </div>
 
-              return (
-                <div
-                  key={item.id}
-                  className="card p-5 border border-slate-200/80 bg-white shadow-sm hover:shadow-md transition flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                >
-                  <div className="flex items-center gap-4 min-w-0">
-                    <div className="h-16 w-16 shrink-0 rounded-xl border border-slate-100 bg-slate-50 p-1 flex items-center justify-center overflow-hidden">
-                      {item.product.imageUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={item.product.imageUrl}
-                          alt={item.product.title}
-                          className="h-full w-full object-contain"
-                        />
-                      ) : (
-                        <span className="text-xs font-bold text-slate-400">No Img</span>
-                      )}
-                    </div>
+            {owner.trackedItems.length === 0 ? (
+              <div className="surface-card p-10 text-center text-xs text-slate-500 dark:text-slate-400">
+                No active items in this wishlist yet.
+              </div>
+            ) : (
+              <div className="grid gap-4">
+                {owner.trackedItems.map((item) => {
+                  const cur = Number(item.product.currentPrice);
+                  const storeUrl = `/api/go?url=${encodeURIComponent(item.product.url)}&store=${encodeURIComponent(item.product.domain)}`;
 
-                    <div className="min-w-0">
-                      <span className="inline-block rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600">
-                        {item.product.domain}
-                      </span>
-                      <h3 className="line-clamp-1 text-sm font-bold text-ink mt-1">
-                        {item.product.title}
-                      </h3>
-                      <p className="text-lg font-black text-ink mt-1">
-                        ₹{cur.toLocaleString('en-IN')}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 gap-2">
-                    <a
-                      href={storeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn-primary px-5 py-2.5 text-xs font-bold"
+                  return (
+                    <div
+                      key={item.id}
+                      className="surface-card flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center"
                     >
-                      Buy Gift at Store ↗
-                    </a>
-                  </div>
-                </div>
-              );
-            })}
+                      <div className="flex min-w-0 items-center gap-4">
+                        <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700">
+                          {item.product.imageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={item.product.imageUrl}
+                              alt={item.product.title}
+                              className="h-full w-full object-contain"
+                            />
+                          ) : (
+                            <Package className="h-5 w-5 text-slate-300" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                            {item.product.domain}
+                          </span>
+                          <h2 className="mt-1 truncate text-sm font-bold text-slate-900 dark:text-slate-100">
+                            {item.product.title}
+                          </h2>
+                          <p className="tabular-nums mt-1 text-lg font-extrabold text-slate-900 dark:text-slate-100">
+                            {cur > 0 ? `₹${cur.toLocaleString('en-IN')}` : 'Pending'}
+                          </p>
+                        </div>
+                      </div>
+
+                      <a
+                        href={storeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-primary shrink-0 text-xs"
+                      >
+                        View at Store
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </main>
+
+      <Footer />
     </div>
   );
 }

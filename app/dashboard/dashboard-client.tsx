@@ -1,30 +1,78 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Download, Search, Share2, Trash2 } from 'lucide-react';
 import { AddProductForm } from '@/components/add-product-form';
 import { ProductCard } from '@/components/product-card';
+import { useUi } from '@/components/providers';
+import { sanitizeCsvCell } from '@/lib/csv';
 
 type Row = {
   id: string;
   targetPrice?: number | null;
   product: {
+    id: string;
+    url: string;
     title: string;
     domain: string;
     currentPrice: number;
+    originalPrice?: number | null;
+    lowestPrice: number;
+    highestPrice: number;
+    previousPrice?: number | null;
     imageUrl?: string | null;
     lastCheckedAt?: string | null;
-    priceHistory: { price: number }[];
   };
 };
 
-export function DashboardClient() {
+export function DashboardClient({
+  userId,
+  isWishlistPublic,
+}: {
+  userId: string;
+  isWishlistPublic: boolean;
+}) {
+  const { toast, confirm } = useUi();
+  const searchParams = useSearchParams();
+  const addUrlParam = searchParams.get('addUrl') || '';
+
   const [items, setItems] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedStore, setSelectedStore] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sortBy, setSortBy] = useState<'recent' | 'drop' | 'price'>('recent');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [recommendModalItem, setRecommendModalItem] = useState<Row | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch('/api/user/products');
+      const data = res.ok ? await res.json() : [];
+      setItems(Array.isArray(data) ? data : []);
+    } catch {
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/user/products')
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (active) setItems(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        if (active) setItems([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   function toggleSelect(id: string) {
     setSelectedIds((prev) =>
@@ -34,28 +82,35 @@ export function DashboardClient() {
 
   async function bulkDelete() {
     if (!selectedIds.length) return;
-    if (!confirm(`Are you sure you want to delete ${selectedIds.length} tracked product(s)?`)) return;
+    const confirmed = await confirm({
+      title: `Remove ${selectedIds.length} tracked product${selectedIds.length > 1 ? 's' : ''}?`,
+      description:
+        'This removes the items and their alert thresholds from your watchlist.',
+      confirmLabel: 'Remove Selected',
+      destructive: true,
+    });
+    if (!confirmed) return;
 
-    for (const id of selectedIds) {
-      await fetch(`/api/user/products/${id}`, { method: 'DELETE' }).catch(() => null);
-    }
+    await Promise.all(
+      selectedIds.map((id) =>
+        fetch(`/api/user/products/${id}`, { method: 'DELETE' }).catch(() => null)
+      )
+    );
     setSelectedIds([]);
+    toast('Selected items removed from watchlist.', 'success');
     load();
   }
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    const res = await fetch('/api/user/products');
-    const data = res.ok ? await res.json() : [];
-    setItems(Array.isArray(data) ? data : []);
-    setLoading(false);
-  }, []);
+  async function copyShareLink() {
+    if (!isWishlistPublic) {
+      toast('Enable "Public Wishlist" in Settings before sharing your wishlist URL.', 'info');
+      return;
+    }
+    const shareUrl = `${window.location.origin}/wishlist/${userId}`;
+    await navigator.clipboard.writeText(shareUrl);
+    toast('Public wishlist link copied to clipboard.', 'success');
+  }
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  // Calculate summary metrics across all tracked items
   const stats = useMemo(() => {
     const total = items.length;
     let drops = 0;
@@ -64,12 +119,12 @@ export function DashboardClient() {
 
     items.forEach((item) => {
       const cur = Number(item.product.currentPrice || 0);
-      const prev = item.product.priceHistory[0] ? Number(item.product.priceHistory[0].price) : cur;
-      if (cur < prev) {
+      const prev = item.product.previousPrice ? Number(item.product.previousPrice) : null;
+      if (prev && cur > 0 && cur < prev) {
         drops += 1;
         totalSavings += prev - cur;
       }
-      if (item.targetPrice && cur <= Number(item.targetPrice)) {
+      if (item.targetPrice && cur > 0 && cur <= Number(item.targetPrice)) {
         targetsMet += 1;
       }
     });
@@ -77,20 +132,25 @@ export function DashboardClient() {
     return { total, drops, targetsMet, totalSavings };
   }, [items]);
 
-  // Filter and sort items
   const filteredItems = useMemo(() => {
     return items
       .filter((item) => {
-        // Store filter
         if (selectedStore !== 'all') {
           const dom = item.product.domain.toLowerCase();
           if (selectedStore === 'amazon' && !dom.includes('amazon')) return false;
           if (selectedStore === 'flipkart' && !dom.includes('flipkart')) return false;
           if (selectedStore === 'croma' && !dom.includes('croma')) return false;
-          if (selectedStore === 'brand' && (dom.includes('amazon') || dom.includes('flipkart') || dom.includes('croma')))
+          if (selectedStore === 'reliance' && !dom.includes('reliancedigital')) return false;
+          if (
+            selectedStore === 'brand' &&
+            (dom.includes('amazon') ||
+              dom.includes('flipkart') ||
+              dom.includes('croma') ||
+              dom.includes('reliancedigital'))
+          ) {
             return false;
+          }
         }
-        // Search filter
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase();
           return (
@@ -106,89 +166,112 @@ export function DashboardClient() {
         }
         if (sortBy === 'drop') {
           const aCur = Number(a.product.currentPrice);
-          const aPrev = a.product.priceHistory[0] ? Number(a.product.priceHistory[0].price) : aCur;
+          const aPrev = a.product.previousPrice ? Number(a.product.previousPrice) : aCur;
           const aDrop = aPrev ? ((aPrev - aCur) / aPrev) * 100 : 0;
 
           const bCur = Number(b.product.currentPrice);
-          const bPrev = b.product.priceHistory[0] ? Number(b.product.priceHistory[0].price) : bCur;
+          const bPrev = b.product.previousPrice ? Number(b.product.previousPrice) : bCur;
           const bDrop = bPrev ? ((bPrev - bCur) / bPrev) * 100 : 0;
           return bDrop - aDrop;
         }
-        return 0; // Default recent
+        return 0;
       });
   }, [items, selectedStore, searchQuery, sortBy]);
 
   function exportWishlistCsv() {
     if (!items.length) return;
-    const headers = ['Title', 'Store Domain', 'Current Price (INR)', 'Original Price (INR)', 'Target Price (INR)', 'Store URL'];
-    const rows = items.map((i) => [
-      `"${i.product.title.replace(/"/g, '""')}"`,
-      i.product.domain,
-      i.product.currentPrice,
-      (i.product as any).originalPrice || '',
-      i.targetPrice || '',
-      `"${(i.product as any).url}"`
-    ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const headers = [
+      'Title',
+      'Store Domain',
+      'Current Price (INR)',
+      'Original Price (INR)',
+      'Target Price (INR)',
+      'Store URL',
+    ];
+    const rows = items.map((i) =>
+      [
+        sanitizeCsvCell(i.product.title),
+        sanitizeCsvCell(i.product.domain),
+        sanitizeCsvCell(i.product.currentPrice),
+        sanitizeCsvCell(i.product.originalPrice ?? ''),
+        sanitizeCsvCell(i.targetPrice ?? ''),
+        sanitizeCsvCell(i.product.url),
+      ].join(',')
+    );
+
+    const blob = new Blob([[headers.join(','), ...rows].join('\n')], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `pricepulse_wishlist_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.href = url;
+    link.download = `pricepulse_watchlist_${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast('CSV exported safely.', 'success');
   }
 
   return (
-    <div className="space-y-8">
-      {/* Summary Stats Banner */}
+    <div className="space-y-6">
+      {/* KPI Ledger Strip */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="card p-5 border-l-4 border-l-ink">
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Tracked Products</p>
-          <p className="mt-2 text-3xl font-black text-ink">{stats.total}</p>
-          <p className="mt-1 text-xs text-slate-500">Automated 15-minute sync</p>
-        </div>
-        <div className="card p-5 border-l-4 border-l-emerald-500">
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Price Drops Detected</p>
-          <p className="mt-2 text-3xl font-black text-emerald-700">{stats.drops}</p>
-          <p className="mt-1 text-xs text-emerald-800">Products lower than previous</p>
-        </div>
-        <div className="card p-5 border-l-4 border-l-sun">
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Target Reached</p>
-          <p className="mt-2 text-3xl font-black text-amber-600">{stats.targetsMet}</p>
-          <p className="mt-1 text-xs text-slate-500">Ready to buy now</p>
-        </div>
-        <div className="card p-5 border-l-4 border-l-coral">
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Total Drop Savings</p>
-          <p className="mt-2 text-3xl font-black text-ink">
-            Rs {Math.round(stats.totalSavings).toLocaleString('en-IN')}
+        <div className="surface-card p-5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Tracked Items
           </p>
-          <p className="mt-1 text-xs text-slate-500">Potential savings across list</p>
+          <p className="tabular-nums mt-2 text-2xl font-extrabold text-slate-900 dark:text-slate-100">
+            {stats.total}
+          </p>
+        </div>
+        <div className="surface-card p-5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Recent Drops
+          </p>
+          <p className="tabular-nums mt-2 text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">
+            {stats.drops}
+          </p>
+        </div>
+        <div className="surface-card p-5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Targets Reached
+          </p>
+          <p className="tabular-nums mt-2 text-2xl font-extrabold text-amber-600 dark:text-amber-400">
+            {stats.targetsMet}
+          </p>
+        </div>
+        <div className="surface-card p-5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Drop Savings
+          </p>
+          <p className="tabular-nums mt-2 text-2xl font-extrabold text-slate-900 dark:text-slate-100">
+            ₹{Math.round(stats.totalSavings).toLocaleString('en-IN')}
+          </p>
         </div>
       </div>
 
-      {/* Add Product Form */}
-      <AddProductForm onCreated={load} />
+      <AddProductForm key={addUrlParam} onCreated={load} initialUrl={addUrlParam} />
 
-      {/* Filter & Search Bar */}
-      <div className="card p-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        {/* Store Domain Tabs */}
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Filter & Actions Bar */}
+      <div className="surface-card flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-1.5">
           {[
-            { id: 'all', label: 'All Stores' },
+            { id: 'all', label: 'All' },
             { id: 'amazon', label: 'Amazon' },
             { id: 'flipkart', label: 'Flipkart' },
             { id: 'croma', label: 'Croma' },
-            { id: 'brand', label: 'Brand Stores' }
+            { id: 'reliance', label: 'Reliance' },
+            { id: 'brand', label: 'Brands' },
           ].map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setSelectedStore(tab.id)}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
+              className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
                 selectedStore === tab.id
-                  ? 'bg-ink text-white shadow-sm'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  ? 'bg-slate-900 text-white dark:bg-teal-500 dark:text-slate-950'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
               }`}
             >
               {tab.label}
@@ -196,122 +279,124 @@ export function DashboardClient() {
           ))}
         </div>
 
-        {/* Search & Sort Controls */}
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <input
-            type="search"
-            placeholder="Search products..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="input text-xs w-full sm:w-48 py-1.5"
-          />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 sm:flex-initial">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              placeholder="Filter watchlist..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="input py-1.5 pl-8 text-xs sm:w-48"
+            />
+          </div>
+
           <select
+            aria-label="Sort products"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as 'recent' | 'drop' | 'price')}
-            className="input text-xs w-full sm:w-auto py-1.5"
+            className="input w-auto py-1.5 text-xs"
           >
-            <option value="recent">Sort: Recently Checked</option>
-            <option value="drop">Sort: Biggest Drop %</option>
-            <option value="price">Sort: Lowest Price</option>
+            <option value="recent">Recently checked</option>
+            <option value="drop">Biggest drop %</option>
+            <option value="price">Lowest price</option>
           </select>
+
+          <button
+            type="button"
+            onClick={copyShareLink}
+            className="btn-secondary px-3 py-1.5 text-xs"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            Share
+          </button>
+
           <button
             type="button"
             onClick={exportWishlistCsv}
             disabled={!items.length}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-ink hover:bg-slate-50 transition shadow-sm disabled:opacity-50"
+            className="btn-secondary px-3 py-1.5 text-xs"
           >
-            📥 Export CSV
+            <Download className="h-3.5 w-3.5" />
+            CSV
           </button>
         </div>
       </div>
 
       {selectedIds.length > 0 && (
-        <div className="card bg-ink text-white p-4 flex items-center justify-between shadow-xl">
-          <span className="text-xs font-bold">
-            ✓ {selectedIds.length} item(s) selected
+        <div className="surface-card flex items-center justify-between bg-slate-900 p-4 text-white dark:bg-slate-800">
+          <span className="text-xs font-semibold">
+            {selectedIds.length} item{selectedIds.length > 1 ? 's' : ''} selected
           </span>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setSelectedIds([])}
-              className="text-xs font-bold text-slate-300 hover:text-white px-3 py-1"
+              className="px-3 py-1.5 text-xs font-semibold text-slate-300 hover:text-white"
             >
               Clear
             </button>
             <button
               type="button"
               onClick={bulkDelete}
-              className="rounded-xl bg-red-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-red-700 transition"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
             >
-              🗑️ Delete Selected ({selectedIds.length})
+              <Trash2 className="h-3.5 w-3.5" />
+              Remove ({selectedIds.length})
             </button>
           </div>
         </div>
       )}
 
-      {/* Tracked Products Grid */}
       {loading ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {[1, 2, 3].map((n) => (
-            <div key={n} className="card h-48 animate-pulse p-6">
-              <div className="h-4 w-24 rounded bg-slate-200" />
-              <div className="mt-4 h-6 w-3/4 rounded bg-slate-200" />
-              <div className="mt-6 h-8 w-1/2 rounded bg-slate-200" />
+            <div key={n} className="surface-card h-44 animate-pulse p-5">
+              <div className="h-4 w-24 rounded bg-slate-200 dark:bg-slate-800" />
+              <div className="mt-4 h-5 w-3/4 rounded bg-slate-200 dark:bg-slate-800" />
+              <div className="mt-6 h-7 w-1/3 rounded bg-slate-200 dark:bg-slate-800" />
             </div>
           ))}
         </div>
       ) : filteredItems.length === 0 ? (
-        <div className="card p-12 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-2xl">
-            📈
-          </div>
-          <h2 className="mt-4 text-xl font-bold text-ink">
-            {items.length === 0 ? 'No products tracked yet' : 'No matching products found'}
+        <div className="surface-card p-12 text-center">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+            {items.length === 0 ? 'Your watchlist is empty' : 'No matching products'}
           </h2>
-          <p className="mt-2 text-sm text-slate-600 max-w-md mx-auto">
+          <p className="mx-auto mt-1.5 max-w-md text-xs text-slate-500 dark:text-slate-400">
             {items.length === 0
-              ? 'Paste a URL from Amazon India, Flipkart, or Croma in the form above or click one of the Quick Sample URLs to get started instantly.'
-              : 'Try adjusting your store filter or search query to see your tracked items.'}
+              ? 'Paste a product link above or pick one of the sample URLs to begin tracking live price changes.'
+              : 'Adjust your store filter or search query to see your tracked items.'}
           </p>
         </div>
       ) : (
-        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {filteredItems.map((item) => {
             const isSelected = selectedIds.includes(item.id);
             return (
-              <div key={item.id} className="relative group">
-                <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
+              <div key={item.id} className="relative">
+                <label className="absolute right-4 bottom-4 z-10 inline-flex items-center">
                   <input
                     type="checkbox"
+                    aria-label={`Select ${item.product.title}`}
                     checked={isSelected}
                     onChange={() => toggleSelect(item.id)}
-                    className="h-4 w-4 rounded border-slate-300 text-ink accent-ink cursor-pointer shadow-sm"
+                    className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-teal-600"
                   />
-                </div>
+                </label>
                 <ProductCard
                   trackingId={item.id}
                   title={item.product.title}
                   domain={item.product.domain}
                   currentPrice={Number(item.product.currentPrice || 0)}
-                  previousPrice={
-                    item.product.priceHistory[0] ? Number(item.product.priceHistory[0].price) : undefined
-                  }
+                  previousPrice={item.product.previousPrice}
+                  lowestPrice={Number(item.product.lowestPrice || 0)}
+                  highestPrice={Number(item.product.highestPrice || 0)}
+                  originalPrice={item.product.originalPrice}
+                  targetPrice={item.targetPrice}
                   imageUrl={item.product.imageUrl}
                   checkedAt={item.product.lastCheckedAt}
                 />
-                <div className="mt-2 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      alert(
-                        `💡 AI Recommendation for "${item.product.title.slice(0, 30)}...":\n\nCheaper Alternative Detected on Flipkart / Croma with -15% additional discount & HDFC card offer! Check the comparison matrix on the product details page.`
-                      )
-                    }
-                    className="text-[11px] font-extrabold text-coral hover:underline flex items-center gap-1"
-                  >
-                    <span>💡 Replace with Cheaper Alternative →</span>
-                  </button>
-                </div>
               </div>
             );
           })}

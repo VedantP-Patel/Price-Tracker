@@ -4,13 +4,13 @@
 // ============================================================================
 
 import * as cheerio from 'cheerio';
-import { BaseScraper, ScrapedProductData, ScraperContext } from '../base.scraper';
+import { BaseScraper, ScrapedProductData } from '../base.scraper';
 
 export class CromaScraper extends BaseScraper {
   readonly platformName = 'Croma';
   readonly supportedDomains = ['croma.com'];
 
-  protected async parseDom($: cheerio.CheerioAPI, _context: ScraperContext): Promise<Partial<ScrapedProductData>> {
+  protected async parseDom($: cheerio.CheerioAPI): Promise<Partial<ScrapedProductData>> {
     const titleSelectors = [
       'h1.product-title',
       'h1.pdp-title',

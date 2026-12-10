@@ -11,6 +11,17 @@ out/
 .env.test.local
 .env.production.local
 
+# Python microservice environments & caches
+.venv/
+services/**/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# TypeScript & test artifacts
+*.tsbuildinfo
+coverage/
+
 # Logs
 npm-debug.log*
 yarn-debug.log*

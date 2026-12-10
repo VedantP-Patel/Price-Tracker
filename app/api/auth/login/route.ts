@@ -2,9 +2,19 @@ import bcrypt from 'bcryptjs';
 import { NextResponse } from 'next/server';
 import { createSessionToken, setSessionCookie } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { loginSchema } from '@/lib/validators';
 
 export async function POST(request: Request) {
+  const ip = getClientIp(request);
+  const limit = checkRateLimit(`login:${ip}`, 15, 15 * 60 * 1000);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many login attempts. Please wait a few minutes and try again.' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+    );
+  }
+
   try {
     const body = await request.json().catch(() => null);
     const parsed = loginSchema.safeParse(body);
@@ -32,12 +42,8 @@ export async function POST(request: Request) {
     await setSessionCookie(token, rememberMe);
 
     return NextResponse.json({ id: user.id, email: user.email, name: user.name });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Login API error:', error);
-    let msg = 'Failed to sign in. Please try again.';
-    if (error?.message) {
-      msg = `Database Error: ${error.message}`;
-    }
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return NextResponse.json({ error: 'Unable to sign in right now. Please try again.' }, { status: 500 });
   }
 }

@@ -2,6 +2,8 @@
 
 import dayjs from 'dayjs';
 import { useMemo, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
+import { useUi } from '@/components/providers';
 
 type FailureRow = {
   id: string;
@@ -14,18 +16,14 @@ type FailureRow = {
   };
 };
 
-type Props = {
-  rows: FailureRow[];
-};
-
 const PAGE_SIZE = 10;
 
-export function AdminFailuresTable({ rows }: Props) {
+export function AdminFailuresTable({ rows }: { rows: FailureRow[] }) {
+  const { toast } = useUi();
   const [query, setQuery] = useState('');
   const [domain, setDomain] = useState('all');
   const [page, setPage] = useState(1);
   const [busyProductId, setBusyProductId] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
 
   const domains = useMemo(() => {
     return ['all', ...Array.from(new Set(rows.map((row) => row.product.domain))).sort()];
@@ -33,14 +31,13 @@ export function AdminFailuresTable({ rows }: Props) {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-
     return rows.filter((row) => {
       const matchesDomain = domain === 'all' || row.product.domain === domain;
       if (!matchesDomain) return false;
-
       if (!q) return true;
-      const combined = `${row.product.title} ${row.product.domain} ${row.errorMessage || ''}`.toLowerCase();
-      return combined.includes(q);
+      return `${row.product.title} ${row.product.domain} ${row.errorMessage || ''}`
+        .toLowerCase()
+        .includes(q);
     });
   }, [rows, query, domain]);
 
@@ -54,8 +51,6 @@ export function AdminFailuresTable({ rows }: Props) {
 
   async function handleRescrape(productId: string) {
     setBusyProductId(productId);
-    setMessage(null);
-
     try {
       const response = await fetch('/api/scrape/trigger', {
         method: 'POST',
@@ -65,25 +60,27 @@ export function AdminFailuresTable({ rows }: Props) {
 
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setMessage(body.error || 'Failed to trigger re-scrape.');
+        toast(body.error || 'Failed to trigger re-scrape.', 'error');
       } else {
-        setMessage('Re-scrape triggered successfully.');
+        toast('Re-scrape triggered successfully.', 'success');
       }
     } catch {
-      setMessage('Network error while triggering re-scrape.');
+      toast('Network error while triggering re-scrape.', 'error');
     } finally {
       setBusyProductId(null);
     }
   }
 
   return (
-    <section className="card overflow-hidden">
-      <div className="border-b border-slate-200 px-4 py-3">
-        <h2 className="text-lg font-bold">Scrape Failures</h2>
-        <p className="mt-1 text-sm text-slate-600">Search and filter failures, then trigger one-click re-scrapes.</p>
+    <section className="surface-card overflow-hidden">
+      <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+        <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Scrape Failures</h2>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          Search and filter failed scrapes, then trigger manual re-checks.
+        </p>
       </div>
 
-      <div className="grid gap-3 border-b border-slate-200 bg-slate-50 p-4 md:grid-cols-3">
+      <div className="grid gap-3 border-b border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/40 md:grid-cols-3">
         <input
           className="input"
           title="Search failures"
@@ -111,46 +108,60 @@ export function AdminFailuresTable({ rows }: Props) {
           ))}
         </select>
 
-        <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600">
-          <span>Total matches</span>
-          <span className="font-semibold text-ink">{filtered.length}</span>
+        <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+          <span>Matching logs</span>
+          <span className="tabular-nums font-bold text-slate-900 dark:text-slate-100">
+            {filtered.length}
+          </span>
         </div>
       </div>
 
-      {message ? (
-        <div className="border-b border-slate-200 px-4 py-2 text-sm text-slate-700">{message}</div>
-      ) : null}
-
       <div className="overflow-x-auto">
-        <table className="min-w-full text-left text-sm">
-          <thead className="bg-slate-50 text-slate-600">
+        <table className="min-w-full text-left text-xs">
+          <thead className="bg-slate-50 text-slate-600 dark:bg-slate-900/60 dark:text-slate-400">
             <tr>
-              <th className="px-4 py-2 font-semibold">Time</th>
-              <th className="px-4 py-2 font-semibold">Domain</th>
-              <th className="px-4 py-2 font-semibold">Product</th>
-              <th className="px-4 py-2 font-semibold">Error</th>
-              <th className="px-4 py-2 font-semibold">Action</th>
+              <th className="px-4 py-3 font-semibold">Time</th>
+              <th className="px-4 py-3 font-semibold">Domain</th>
+              <th className="px-4 py-3 font-semibold">Product</th>
+              <th className="px-4 py-3 font-semibold">Error</th>
+              <th className="px-4 py-3 font-semibold text-right">Action</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {pagedRows.length === 0 ? (
               <tr>
-                <td className="px-4 py-3 text-slate-500" colSpan={5}>No failures found for the current filters.</td>
+                <td className="px-4 py-6 text-center text-slate-500 dark:text-slate-400" colSpan={5}>
+                  No failure logs match the current filters.
+                </td>
               </tr>
             ) : (
               pagedRows.map((row) => (
-                <tr key={row.id} className="border-t border-slate-100">
-                  <td className="px-4 py-2">{dayjs(row.createdAt).format('DD MMM YYYY, HH:mm:ss')}</td>
-                  <td className="px-4 py-2">{row.product.domain}</td>
-                  <td className="max-w-[300px] truncate px-4 py-2">{row.product.title}</td>
-                  <td className="max-w-[360px] truncate px-4 py-2 text-red-700">{row.errorMessage || '-'}</td>
-                  <td className="px-4 py-2">
+                <tr key={row.id}>
+                  <td className="tabular-nums px-4 py-3 text-slate-600 dark:text-slate-400">
+                    {dayjs(row.createdAt).format('DD MMM YYYY, HH:mm:ss')}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-slate-700 dark:text-slate-300">
+                    {row.product.domain}
+                  </td>
+                  <td className="max-w-[260px] truncate px-4 py-3 font-medium text-slate-900 dark:text-slate-100">
+                    {row.product.title}
+                  </td>
+                  <td className="max-w-[320px] truncate px-4 py-3 font-mono text-rose-600 dark:text-rose-400">
+                    {row.errorMessage || '-'}
+                  </td>
+                  <td className="px-4 py-3 text-right">
                     <button
-                      className="btn-secondary"
+                      type="button"
+                      className="btn-secondary px-3 py-1.5 text-xs"
                       onClick={() => handleRescrape(row.productId)}
                       disabled={busyProductId === row.productId}
                     >
-                      {busyProductId === row.productId ? 'Triggering...' : 'Re-scrape'}
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${
+                          busyProductId === row.productId ? 'animate-spin' : ''
+                        }`}
+                      />
+                      {busyProductId === row.productId ? 'Running' : 'Re-scrape'}
                     </button>
                   </td>
                 </tr>
@@ -160,16 +171,22 @@ export function AdminFailuresTable({ rows }: Props) {
         </table>
       </div>
 
-      <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3 text-sm">
-        <p className="text-slate-600">
+      <div className="flex items-center justify-between border-t border-slate-200 px-5 py-3 text-xs dark:border-slate-800">
+        <p className="tabular-nums text-slate-600 dark:text-slate-400">
           Page {currentPage} of {totalPages}
         </p>
         <div className="flex gap-2">
-          <button className="btn-secondary" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={currentPage <= 1}>
+          <button
+            type="button"
+            className="btn-secondary px-3 py-1.5 text-xs"
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            disabled={currentPage <= 1}
+          >
             Previous
           </button>
           <button
-            className="btn-secondary"
+            type="button"
+            className="btn-secondary px-3 py-1.5 text-xs"
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             disabled={currentPage >= totalPages}
           >

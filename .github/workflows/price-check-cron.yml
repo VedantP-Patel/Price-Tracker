@@ -1,18 +1,24 @@
-name: Automated 15-Minute Price Tracker Cron
+name: PricePulse 15-Min Price Check Cron
 
 on:
   schedule:
-    # Runs every 15 minutes automatically
+    # Runs every 15 minutes for $0 on GitHub Actions (bypasses Vercel Hobby 1/day limit)
     - cron: '*/15 * * * *'
-  workflow_dispatch: # Allows manual trigger from GitHub Actions tab
+  workflow_dispatch:
 
 jobs:
   trigger-price-check:
     runs-on: ubuntu-latest
+    if: ${{ secrets.APP_URL != '' && secrets.CRON_SECRET != '' }}
     steps:
-      - name: Ping Vercel Price Check Cron Route
+      - name: Call PricePulse Cron Endpoint
         run: |
-          curl -X POST "${{ secrets.APP_URL }}/api/cron/price-check" \
+          status=$(curl -sS -o /tmp/cron_response.json -w "%{http_code}" \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
-            -H "Content-Type: application/json" \
-            --fail --silent --show-error
+            "${{ secrets.APP_URL }}/api/cron/price-check")
+          cat /tmp/cron_response.json
+          echo ""
+          if [ "$status" -ne 200 ]; then
+            echo "Cron failed with HTTP $status"
+            exit 1
+          fi

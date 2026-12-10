@@ -1,247 +1,132 @@
-# PricePulse Build Document (Production Plan)
+# PricePulse v2.0 — Technical Build & Architecture Document
 
-## 1) System Design and Architecture
+## 1) System Design and Polyglot Architecture
 
-PricePulse is split into four runtime layers:
+PricePulse v2.0 separates web/API orchestration from bot-sensitive HTTP scraping and quantitative trend computation across four layers:
 
-1. Web app/API layer (Next.js App Router + API routes).
-2. Data layer (PostgreSQL via Prisma).
-3. Queue/worker layer (BullMQ + Redis) for asynchronous scraping and notifications.
-4. Scraping adapters (platform-specific parsers behind a shared abstraction).
-
-High-level flow:
+1. **Web & API Layer**: Next.js 16 (App Router, Turbopack), React 19, Tailwind CSS v4.
+2. **Data Layer**: PostgreSQL via Prisma ORM (`PriceHistory` deduplicated checkpoints).
+3. **Python Scraper & Analytics Service (`services/scraper-py`)**: FastAPI + `curl_cffi` (Chrome/Safari TLS JA3/JA4 impersonation) + `selectolax.lexbor` (`LexborHTMLParser`) + statistical forecasting (`EWMA`, `Z-score`, `percentile rank`, `volatility`).
+4. **Scheduling & Notification Layer**:
+   - **Zero-Cost Cron Mode**: GitHub Actions (`*/15 * * * *`) or Cloudflare Workers Cron invoking `GET /api/cron/price-check` with `Authorization: Bearer $CRON_SECRET`.
+   - **Optional Worker Mode**: BullMQ + Upstash/Redis (`npm run worker`) delegating directly to `scrapeAndPersistProduct()`.
 
 ```mermaid
 flowchart LR
-  U[User Browser] --> W[Next.js UI]
-  W --> A[API Routes]
-  A --> DB[(PostgreSQL)]
-  A --> Q[(Redis / BullMQ)]
-  Q --> WK[Scraper Worker]
-  WK --> S1[Amazon Adapter]
-  WK --> S2[Flipkart Adapter]
-  WK --> S3[Croma Adapter]
-  WK --> S4[Brand Store Adapter]
-  WK --> DB
-  WK --> N[Notification Service]
-  N --> E[Email Provider]
-  N --> P[Web Push]
+  U["Browser / API Client"] --> W["Next.js 16 UI + API"]
+  C["GitHub Actions / CF Cron (15m)"] -->|Bearer CRON_SECRET| CR["/api/cron/price-check"]
+  W --> DB[("PostgreSQL")]
+  CR --> DB
+  W --> PY["Python FastAPI (curl_cffi + selectolax)"]
+  CR --> PY
+  PY -.->|Fallback if unset| TS["TypeScript BaseScraper"]
+  CR --> N["NotificationService"]
+  N --> TG["Telegram Bot"]
+  N --> WH["Discord / Slack / Webhook"]
+  N --> NTFY["ntfy.sh"]
+  N --> WP["Web Push (VAPID)"]
+  N --> EM["Resend / SMTP Email"]
 ```
 
-Core design rules:
+Core engineering principles:
+- **Zero Duplicate Persistence Logic**: Both `POST /api/user/products`, `/api/cron/price-check`, `/api/user/products/[id]/refresh`, and `src/queue/price-check.worker.ts` execute through `scrapeAndPersistProduct()` in [lib/scrape-product.ts](../lib/scrape-product.ts).
+- **Storage-Conscious History**: `PriceHistory` only appends a row when price or `availabilityStatus` changes, or when the latest record is older than 24 hours.
+- **Strict Server-Client DTO Boundary**: `getSessionUser()` in [lib/auth.ts](../lib/auth.ts) selects only `{ id, email, name, role, avatarUrl, isWishlistPublic }` so `passwordHash` and reset/linking tokens never enter RSC payloads.
 
-- Keep parser logic isolated per platform to reduce blast radius of selector drift.
-- Write every successful scrape to `PriceHistory`; never overwrite history.
-- Make scrape + notify asynchronous via queue to keep API latency low.
-- Log every scrape attempt in `ScrapeJobLog` for observability and retries.
-- Use idempotent jobs where possible (`productId` + time window dedupe).
+---
 
 ## 2) Database Schema (Prisma)
 
-Current schema is defined in [prisma/schema.prisma](../prisma/schema.prisma).
+Defined in [prisma/schema.prisma](../prisma/schema.prisma):
 
-Primary entities:
+| Model | Purpose | Key Constraints / Indexes |
+| :--- | :--- | :--- |
+| `User` | Account identity, global notification flags, `isWishlistPublic`, `telegramChatId`, `telegramLinkToken`, `ntfyTopic`, password reset tokens | `email` unique, `telegramLinkToken` unique, `passwordResetToken` unique |
+| `NotificationChannel` | Per-user `DISCORD`, `SLACK`, `TELEGRAM`, `NTFY`, `CUSTOM_WEBHOOK` endpoints | Indexed on `(userId, isEnabled)` |
+| `ApiKey` | Personal REST API keys (`pp_live_...`) stored as SHA-256 hashes | `keyHash` unique, indexed on `(userId)` |
+| `Notification` | Persisted in-app alert history (`read` status) | Indexed on `(userId, createdAt desc)` |
+| `PushSubscription` | Browser VAPID Web Push endpoints (`p256dh`, `auth`) | `endpoint` unique |
+| `Product` | Canonicalized product state (`currentPrice`, `lowestPrice`, `highestPrice`, `aiAction`, `aiScore`, `aiReason`, `volatilityPct`) | `url` & `normalizedUrl` unique; indexed on `(domain, lastCheckedAt)` |
+| `TrackedItem` | User-to-product subscription with `targetPrice`, `thresholdPercentDrop`, channel flags, and cooldown tracking | Unique on `(userId, productId)` |
+| `PriceHistory` | Deduplicated price/availability time-series | Indexed on `(productId, scrapedAt desc)` |
+| `ScrapeJobLog` | Per-scrape outcome (`SUCCESS`, `FAILED`, `BLOCKED`, `CAPTCHA`, `PAGE_NOT_FOUND`), duration, `parserVersion` | Indexed on `(productId, createdAt desc)` and `(status, createdAt)` |
+| `CronRunLog` | Batch cron execution telemetry (`RUNNING`, `SUCCESS`, `PARTIAL_SUCCESS`, `FAILED`) | Indexed on `(startedAt desc)` |
 
-- `User`: account + notification preferences.
-- `Product`: canonical product URL/entity with current state.
-- `TrackedItem`: user-product relation with alert thresholds.
-- `PriceHistory`: immutable time-series prices.
-- `ScrapeJobLog`: job outcomes and errors.
-- `PushSubscription`: optional web push endpoints.
+---
 
-Recommended production constraints:
+## 3) REST API Specification
 
-- Keep `Product.normalizedUrl` unique.
-- Keep `TrackedItem` unique on (`userId`, `productId`).
-- Index time-series reads on (`productId`, `scrapedAt desc`).
+All endpoints are prefixed with `/api`. Protected user endpoints accept either the `pricepulse_session` HttpOnly JWT cookie or `Authorization: Bearer pp_live_<token>`.
 
-## 3) API Specification (REST)
+### Authentication
+- `POST /api/auth/signup` — Rate-limited registration (10 req / 15 min per IP), bcrypt cost 12, sets HttpOnly JWT cookie.
+- `POST /api/auth/login` — Rate-limited sign-in (15 req / 15 min per IP).
+- `POST /api/auth/logout` — Clears session cookie.
+- `GET /api/auth/google` & `GET /api/auth/google/callback` — Google OAuth 2.0 with cryptographic `state` nonce cookie (CSRF protection).
+- `POST /api/auth/forgot-password` & `POST /api/auth/reset-password` — Generates SHA-256 reset token (30 min TTL) and sends via Resend/SMTP when configured.
 
-All routes are prefixed with `/api`.
+### Tracked Products
+- `GET /api/user/products` — Lists tracked items with serialized numbers and computed `previousPrice` (distinct prior checkpoint).
+- `POST /api/user/products` — Validates `url`, optional nullable `targetPrice` and `thresholdPercentDrop` (or `targetDropPercent`), checks `detectPlatform()`, canonicalizes URL, upserts `Product` & `TrackedItem`, and triggers initial scrape.
+- `GET /api/user/products/:id` — Returns tracked item + up to 180 historical checkpoints.
+- `PATCH /api/user/products/:id` — Updates `targetPrice`, `thresholdPercentDrop`, `isActive`, `notifyEmail`, `notifyPush`.
+- `DELETE /api/user/products/:id` — Removes tracked item.
+- `POST /api/user/products/:id/refresh` — On-demand live scrape with a 5-minute per-product cooldown (`429` if called sooner).
 
-Auth:
+### Notifications, Channels & API Keys
+- `GET /api/notifications` — Returns latest 40 user alerts.
+- `PATCH /api/notifications/:id/read` — Marks single alert read.
+- `POST /api/notifications/read-all` — Marks all unread user alerts read.
+- `GET, PATCH /api/user/settings` — Reads/updates `emailNotify`, `pushNotify`, `phone`, `isWishlistPublic`, `ntfyTopic`, and issues `telegramLinkToken`.
+- `GET, POST, DELETE /api/user/channels` — Manages `DISCORD`, `SLACK`, `NTFY`, and `CUSTOM_WEBHOOK` targets (HTTPS-only + private-host SSRF rejection).
+- `POST /api/user/channels/test` — Dispatches a live test payload to a configured channel.
+- `GET, POST, DELETE /api/user/api-keys` — Creates (plaintext returned once), lists (prefix only), and revokes personal API keys.
+- `POST, DELETE /api/push/subscribe` — Registers/removes browser VAPID push subscriptions for `public/sw.js`.
+- `POST /api/telegram/webhook` — Handles `/start <token>` from Telegram Bot API to bind `telegramChatId`.
 
-- `POST /auth/[...nextauth]`: NextAuth handler.
+### Deals, Redirects & Operations
+- `GET /api/deals` — Ranks live tracked products by discount percentage and tracker count.
+- `POST /api/deals/verify` — Rate-limited live price/stock check via `scrapeUrlPreview()`.
+- `GET /api/go` — Safe affiliate/store redirector restricted exclusively to allowlisted domains (`detectPlatform`).
+- `GET /api/cron/price-check` — Protected by `Authorization: Bearer $CRON_SECRET`; scrapes due products with timeout and retry guards and logs to `CronRunLog`.
+- `POST /api/scrape/trigger` — Admin-only manual scrape trigger for one or all active products.
 
-Products:
+---
 
-- `GET /user/products`: list tracked items for current user.
-- `POST /user/products`: add product URL + threshold.
-- `GET /user/products/:id`: product detail + recent history.
-- `PATCH /user/products/:id`: update threshold and active state.
-- `DELETE /user/products/:id`: remove tracking item.
+## 4) Scraper & Statistical Analytics Specification
 
-Settings:
+### Extraction Precedence
+Both the Python service ([services/scraper-py/app/adapters](../services/scraper-py/app/adapters)) and the TypeScript fallback ([src/scraper](../src/scraper)) follow a resilient fallback chain:
+1. **Embedded Hydration State**: Flipkart `window.__INITIAL_STATE__`, Croma `__NEXT_DATA__`.
+2. **Schema.org JSON-LD**: Recursive `@graph` + `offers` array / `AggregateOffer` extraction.
+3. **OpenGraph & Microdata Meta Tags**: `product:price:amount`, `og:price:amount`, `og:title`, `og:image`.
+4. **Platform DOM Cascades**: Store-specific CSS selectors + Indian currency normalization (`₹1,29,999.00`).
 
-- `GET /user/settings`: fetch user preference settings.
-- `PATCH /user/settings`: update email/push/check frequency.
+### Statistical Price Intelligence
+Implemented identically in [services/scraper-py/app/analytics.py](../services/scraper-py/app/analytics.py) and [lib/ai-prediction.ts](../lib/ai-prediction.ts):
+- **Percentile Rank**: `(current - lowest) / (highest - lowest) * 100`
+- **30-Day EWMA** ($\alpha = 0.3$): Exponentially weighted moving average smoothing recent price movements
+- **Z-Score & Volatility %**: Standard deviation relative to historical mean
+- **Signals**:
+  - `BUY_NOW`: At or within 2% of recorded floor, or $\le 10\text{th}$ percentile
+  - `GOOD_PRICE`: $\le 35\text{th}$ percentile or $Z \le -0.75$
+  - `WAIT`: Mid-range ($35\text{th}$–$72\text{nd}$ percentile) or single-point baseline
+  - `HOLD_PEAK`: $> 72\text{nd}$ percentile near recorded peak
 
-Notifications:
+---
 
-- `GET /notifications`: list user notifications.
-- `PATCH /notifications/:id/read`: mark one as read.
+## 5) Security Controls Summary
 
-Admin/ops:
+- **SSRF & Open Redirect Prevention**: `isDomainMatch()` prevents suffix spoofing (e.g., `evil-amazon.in`); `isPrivateOrLocalHost()` and Python `ipaddress` DNS checks block loopback/private/metadata IPs; `/api/go` rejects untrusted hosts.
+- **CSV Formula Injection Neutralization**: `sanitizeCsvCell()` prefixes cells beginning with `=`, `+`, `-`, `@`, `\t`, or `\r` with `'`.
+- **Rate Limiting**: Sliding-window throttling on auth endpoints, product creation, and live deal verification.
+- **Secrets Hygiene**: SHA-256 hashing for stored API keys and password reset tokens; generic error messages on auth endpoints.
 
-- `POST /scrape/trigger`: manually enqueue a product or batch.
+---
 
-Example request body for `POST /user/products`:
+## 6) Frontend Routes & Component Tree
 
-```json
-{
-  "url": "https://www.amazon.in/dp/B0XXXXXXX",
-  "targetPrice": 49999,
-  "targetDropPercent": 10
-}
-```
-
-Validation rules:
-
-- URL must match a supported domain.
-- At least one alert condition should exist (`targetPrice` or `targetDropPercent`).
-- Normalize URL before persistence to avoid duplicate tracking entries.
-
-## 4) Frontend Page Breakdown and Component Tree
-
-Pages:
-
-- `/`: landing page.
-- `/login`: sign-in.
-- `/dashboard`: tracked product grid (protected).
-- `/products/[id]`: product detail and chart.
-- `/settings`: preference and notification settings.
-
-Suggested component tree:
-
-```text
-AppLayout
-├── TopNav
-│   ├── UserMenu
-│   └── NotificationBell
-├── DashboardPage
-│   ├── AddProductModal
-│   ├── ProductGrid
-│   │   └── ProductCard
-│   └── EmptyState
-├── ProductDetailsPage
-│   ├── ProductHeader
-│   ├── PriceStats
-│   ├── PriceChart
-│   ├── TargetPriceForm
-│   └── HistoryTable
-└── SettingsPage
-    ├── NotificationPrefsForm
-    └── AccountActions
-```
-
-State:
-
-- Use TanStack Query for API state.
-- Use optimistic update for thresholds and notification read status.
-
-## 5) Scraper Service Design
-
-Current base and adapters:
-
-- [src/scraper/base.scraper.ts](../src/scraper/base.scraper.ts)
-- [src/scraper/adapters/amazon.scraper.ts](../src/scraper/adapters/amazon.scraper.ts)
-- [src/scraper/adapters/flipkart.scraper.ts](../src/scraper/adapters/flipkart.scraper.ts)
-- [src/scraper/adapters/croma.scraper.ts](../src/scraper/adapters/croma.scraper.ts)
-- [src/scraper/adapters/brand-store.scraper.ts](../src/scraper/adapters/brand-store.scraper.ts)
-
-Strategy:
-
-1. Fetch page HTML with rotating headers and optional proxy.
-2. Parse JSON-LD first for resilient metadata extraction.
-3. Apply platform-specific selector cascade.
-4. Return normalized `ScrapedProductData`.
-5. Persist + compare + notify.
-
-Reliability features:
-
-- Retry with exponential backoff.
-- Capture status in `ScrapeJobLog`.
-- Escalate to headless browser for difficult pages.
-
-## 6) Scheduling and Queue
-
-Queue implementation lives in [src/queue/price-check.worker.ts](../src/queue/price-check.worker.ts).
-
-Recommended schedules:
-
-- Master scheduler every 15 minutes: enqueue only products due for checks.
-- Product check frequency default 6 hours (user configurable via `UserSettings`).
-
-Queue policies:
-
-- Worker concurrency: 2-5.
-- Retries: max 3 with exponential backoff.
-- Dead-letter handling: set product status to `error` after repeated failures.
-
-## 7) Notification Workflow
-
-Notification logic lives in [src/notifications/notification.service.ts](../src/notifications/notification.service.ts).
-
-Flow:
-
-1. Worker detects price change/threshold hit.
-2. Create notification record.
-3. Queue email push job.
-4. Send transactional email (Resend/SES).
-5. Optionally send web push notification.
-
-Suggested anti-spam rule:
-
-- 24-hour cooldown per tracked product (`lastNotifiedAt`) unless price drops significantly further.
-
-## 8) Environment Variables and Configuration
-
-Template file: [.env.example](../.env.example)
-
-Core variables:
-
-- `DATABASE_URL`
-- `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `REDIS_TLS`
-- `NEXTAUTH_URL`, `NEXTAUTH_SECRET`
-- `RESEND_API_KEY` (or SMTP alternatives)
-- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`
-- `SCRAPER_PROXY_URL`, `SCRAPER_MAX_CONCURRENCY`
-
-## 9) Deployment Guide
-
-Container files:
-
-- [Dockerfile](../Dockerfile)
-- [docker-compose.yml](../docker-compose.yml)
-
-Recommended production topology:
-
-1. Deploy web app/API to Vercel.
-2. Deploy worker service to Railway/Fly.io (separate from web app).
-3. Use managed PostgreSQL (Supabase/Neon/Railway).
-4. Use Upstash Redis for BullMQ queue.
-5. Configure provider secrets via platform env settings.
-
-CI/CD baseline:
-
-- Run lint + tests + typecheck on PR.
-- Run Prisma migrations before worker rollout.
-- Roll back worker independently from web app if needed.
-
-## 10) Ethical and Legal Scraping Guidelines
-
-- Respect `robots.txt` and `crawl-delay` where available.
-- Keep concurrency low and add randomized delays.
-- Prefer official APIs when available.
-- Do not scrape private/authenticated pages.
-- Store only public pricing metadata needed for tracking.
-- Provide a support contact for opt-out requests.
-- Include account deletion flow to remove user data.
-
-## Implementation Roadmap
-
-1. Phase 1: Auth + product tracking CRUD + single-platform scrape path.
-2. Phase 2: Multi-platform adapters + queue scheduling + retries.
-3. Phase 3: Notifications + charted history + UX polish.
-4. Phase 4: Cloud deployment + monitoring + incident playbook.
-5. Phase 5: Extension/push enhancements + forecasting.
+- **Routes**: `/`, `/deals`, `/extension`, `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/dashboard`, `/products/[id]`, `/settings`, `/wishlist/[userId]`, `/admin`.
+- **Shared Chrome**: [components/navbar.tsx](../components/navbar.tsx) (with `ThemeToggle`, `NotificationBell` popover, and `LogoutButton`) and [components/footer.tsx](../components/footer.tsx) across all pages.
+- **Global Providers**: [components/providers.tsx](../components/providers.tsx) wraps `next-themes` (`class` attribute) and an accessible toast + confirmation modal context (`useUi()`).
+- **Data Visualization**: [components/price-chart.tsx](../components/price-chart.tsx) (Recharts `AreaChart` with `7D`/`30D`/`90D`/`ALL` filters and target `ReferenceLine`), [components/store-comparison-matrix.tsx](../components/store-comparison-matrix.tsx), and [components/price-history-table.tsx](../components/price-history-table.tsx).

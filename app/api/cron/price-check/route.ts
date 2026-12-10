@@ -40,8 +40,8 @@ async function scrapeWithGuards(productId: string, timeoutMs: number, retries: n
       }
 
       lastError = outcome.error || 'SCRAPE_FAILED';
-    } catch (error: any) {
-      lastError = error?.message || 'SCRAPE_FAILED';
+    } catch (error: unknown) {
+      lastError = error instanceof Error ? error.message : 'SCRAPE_FAILED';
     }
   }
 
@@ -133,7 +133,8 @@ export async function GET(request: Request) {
         errorSummary: result.errors.length > 0 ? JSON.stringify(result.errors.slice(0, 10)) : null,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const errMsg = error instanceof Error ? error.message : 'CRON_FAILED';
     await prisma.cronRunLog.update({
       where: { id: runLog.id },
       data: {
@@ -143,13 +144,13 @@ export async function GET(request: Request) {
         status: 'FAILED',
         durationMs: Date.now() - cronStartedAt,
         finishedAt: new Date(),
-        errorSummary: error?.message || 'CRON_FAILED',
+        errorSummary: errMsg,
       },
     });
 
     return NextResponse.json({
       ...result,
-      error: error?.message || 'CRON_FAILED',
+      error: errMsg,
     }, { status: 500 });
   }
 

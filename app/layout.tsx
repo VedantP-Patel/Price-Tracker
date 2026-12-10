@@ -1,27 +1,36 @@
 import type { Metadata } from 'next';
-import { IBM_Plex_Mono, Space_Grotesk } from 'next/font/google';
+import { JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
+import { Providers } from '@/components/providers';
 import './globals.css';
 
-const spaceGrotesk = Space_Grotesk({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
-  variable: '--font-space-grotesk'
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-plus-jakarta',
 });
 
-const ibmPlexMono = IBM_Plex_Mono({
+const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
-  weight: ['400', '500'],
-  variable: '--font-ibm-plex-mono'
+  weight: ['400', '500', '600'],
+  variable: '--font-jetbrains-mono',
 });
 
 export const metadata: Metadata = {
-  title: 'PricePulse',
-  description: 'Track prices across Amazon, Flipkart, Croma, and official brand stores.'
+  title: 'PricePulse — Automated Multi-Store Price Intelligence',
+  description:
+    'Track live prices across Amazon, Flipkart, Croma, Reliance Digital, and official brand stores with statistical trend insights and instant free alerts.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${spaceGrotesk.variable} ${ibmPlexMono.variable}`}>
-      <body>{children}</body>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
+    >
+      <body className="min-h-screen antialiased">
+        <Providers>{children}</Providers>
+      </body>
     </html>
   );
 }

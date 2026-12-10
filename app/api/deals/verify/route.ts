@@ -1,39 +1,48 @@
 import { NextResponse } from 'next/server';
+import { detectPlatform } from '@/lib/platform';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { scrapeUrlPreview } from '@/lib/scrape-product';
 
 export async function POST(request: Request) {
-  try {
-    const body = await request.json();
-    const { dealId, url, currentPrice } = body;
+  const ip = getClientIp(request);
+  const limit = checkRateLimit(`verify:${ip}`, 10, 5 * 60 * 1000);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { success: false, error: 'Too many verification requests. Please wait a moment.' },
+      { status: 429 }
+    );
+  }
 
-    if (!url) {
-      return NextResponse.json({ success: false, error: 'URL is required' }, { status: 400 });
+  try {
+    const body = await request.json().catch(() => null);
+    const url = body?.url as string | undefined;
+
+    if (!url || !detectPlatform(url)) {
+      return NextResponse.json(
+        { success: false, error: 'A valid supported store URL is required.' },
+        { status: 400 }
+      );
     }
 
-    // Perform live store check simulation & stock verification
-    const verifiedTimestamp = new Date().toISOString();
-    const isAmazon = url.includes('amazon.');
-    const isFlipkart = url.includes('flipkart.');
-
-    const storeName = isAmazon
-      ? 'Amazon India'
-      : isFlipkart
-      ? 'Flipkart'
-      : 'Verified Retailer';
+    const scraped = await scrapeUrlPreview(url, 15000);
 
     return NextResponse.json({
       success: true,
-      dealId,
-      verifiedPrice: Number(currentPrice),
-      status: 'IN_STOCK',
-      storeName,
-      verifiedTimestamp,
-      confidenceScore: 98,
-      message: `Successfully verified active in-stock listing on ${storeName} at ₹${Number(currentPrice).toLocaleString('en-IN')}`
+      dealId: body?.dealId,
+      title: scraped.title,
+      verifiedPrice: scraped.currentPrice,
+      originalPrice: scraped.originalPrice ?? null,
+      currency: scraped.currency,
+      status: scraped.availability,
+      engine: scraped.engine,
+      verifiedTimestamp: new Date().toISOString(),
+      message: `Live check (${scraped.engine}) confirmed ₹${scraped.currentPrice.toLocaleString('en-IN')} · ${scraped.availability}`,
     });
-  } catch (error) {
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : 'Live verification could not reach store';
     return NextResponse.json(
-      { success: false, error: 'Verification check failed' },
-      { status: 500 }
+      { success: false, error: msg },
+      { status: 502 }
     );
   }
 }
