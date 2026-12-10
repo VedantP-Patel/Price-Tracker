@@ -374,30 +374,22 @@ export function DashboardClient({
           {filteredItems.map((item) => {
             const isSelected = selectedIds.includes(item.id);
             return (
-              <div key={item.id} className="relative">
-                <label className="absolute right-4 bottom-4 z-10 inline-flex items-center">
-                  <input
-                    type="checkbox"
-                    aria-label={`Select ${item.product.title}`}
-                    checked={isSelected}
-                    onChange={() => toggleSelect(item.id)}
-                    className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-teal-600"
-                  />
-                </label>
-                <ProductCard
-                  trackingId={item.id}
-                  title={item.product.title}
-                  domain={item.product.domain}
-                  currentPrice={Number(item.product.currentPrice || 0)}
-                  previousPrice={item.product.previousPrice}
-                  lowestPrice={Number(item.product.lowestPrice || 0)}
-                  highestPrice={Number(item.product.highestPrice || 0)}
-                  originalPrice={item.product.originalPrice}
-                  targetPrice={item.targetPrice}
-                  imageUrl={item.product.imageUrl}
-                  checkedAt={item.product.lastCheckedAt}
-                />
-              </div>
+              <ProductCard
+                key={item.id}
+                trackingId={item.id}
+                title={item.product.title}
+                domain={item.product.domain}
+                currentPrice={Number(item.product.currentPrice || 0)}
+                previousPrice={item.product.previousPrice}
+                lowestPrice={Number(item.product.lowestPrice || 0)}
+                highestPrice={Number(item.product.highestPrice || 0)}
+                originalPrice={item.product.originalPrice}
+                targetPrice={item.targetPrice}
+                imageUrl={item.product.imageUrl}
+                checkedAt={item.product.lastCheckedAt}
+                selected={isSelected}
+                onToggleSelect={() => toggleSelect(item.id)}
+              />
             );
           })}
         </div>

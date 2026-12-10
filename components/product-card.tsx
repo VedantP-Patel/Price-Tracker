@@ -1,3 +1,5 @@
+'use client';
+
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import Link from 'next/link';
@@ -18,6 +20,8 @@ type ProductCardProps = {
   targetPrice?: number | null;
   imageUrl?: string | null;
   checkedAt?: string | null;
+  selected?: boolean;
+  onToggleSelect?: () => void;
 };
 
 function getStoreLabel(domain: string) {
@@ -41,6 +45,8 @@ export function ProductCard({
   targetPrice,
   imageUrl,
   checkedAt,
+  selected = false,
+  onToggleSelect,
 }: ProductCardProps) {
   const hasPrev = typeof previousPrice === 'number' && previousPrice > 0 && previousPrice !== currentPrice;
   const delta = hasPrev ? currentPrice - previousPrice! : 0;
@@ -56,21 +62,29 @@ export function ProductCard({
   const targetMet = Boolean(targetPrice && currentPrice > 0 && currentPrice <= targetPrice);
 
   return (
-    <Link
-      href={`/products/${trackingId}`}
-      className="surface-card group flex flex-col justify-between p-5 transition-shadow hover:shadow-lg"
-    >
+    <div className="surface-card group flex flex-col justify-between p-5 transition-shadow hover:shadow-lg">
       <div>
         <div className="mb-3 flex items-center justify-between gap-2 text-xs">
           <span className="rounded-md bg-slate-100 px-2 py-0.5 font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
             {getStoreLabel(domain)}
           </span>
-          <span className="text-slate-400 dark:text-slate-500">
-            {checkedAt ? dayjs(checkedAt).fromNow() : 'Pending check'}
-          </span>
+          <div className="flex items-center gap-2.5">
+            <span className="text-slate-400 dark:text-slate-500">
+              {checkedAt ? dayjs(checkedAt).fromNow() : 'Pending check'}
+            </span>
+            {onToggleSelect && (
+              <input
+                type="checkbox"
+                aria-label={`Select ${title}`}
+                checked={selected}
+                onChange={() => onToggleSelect()}
+                className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-teal-600"
+              />
+            )}
+          </div>
         </div>
 
-        <div className="flex gap-4">
+        <Link href={`/products/${trackingId}`} className="flex gap-4">
           <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 dark:border-slate-700">
             {imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -108,10 +122,13 @@ export function ProductCard({
               )}
             </div>
           </div>
-        </div>
+        </Link>
       </div>
 
-      <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+      <Link
+        href={`/products/${trackingId}`}
+        className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800"
+      >
         <div className="flex flex-wrap items-center gap-1.5">
           <span
             className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${prediction.bgClass} ${prediction.colorClass} ${prediction.borderClass}`}
@@ -129,7 +146,7 @@ export function ProductCard({
           Inspect
           <ChevronRight className="h-3.5 w-3.5" />
         </span>
-      </div>
-    </Link>
+      </Link>
+    </div>
   );
 }
