@@ -1,8 +1,10 @@
+from fastapi.testclient import TestClient
 from app.adapters.amazon import AmazonAdapter
 from app.adapters.flipkart import FlipkartAdapter
 from app.adapters.croma import CromaAdapter
 from app.adapters.reliance import RelianceDigitalAdapter
 from app.adapters.brand_store import BrandStoreAdapter
+from app.main import app
 from app.security import detect_platform
 
 
@@ -119,3 +121,13 @@ def test_reliance_digital_and_brand_store_dom():
     brand = BrandStoreAdapter().scrape_html(apple_html, "https://www.apple.com/in/shop/buy-mac/macbook-air")
     assert brand.current_price == 114900.0
     assert brand.currency == "INR"
+
+
+def test_health_endpoint_reports_engine_and_platforms():
+    client = TestClient(app)
+    res = client.get("/health")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["status"] == "ok"
+    assert "amazon" in data["platforms"]
+    assert "flipkart" in data["platforms"]

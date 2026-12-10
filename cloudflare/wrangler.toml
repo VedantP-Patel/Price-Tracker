@@ -3,4 +3,5 @@ main = "cron-worker.ts"
 compatibility_date = "2026-01-01"
 
 [triggers]
-crons = ["*/15 * * * *"]
+# Runs every 10 minutes: keeps free Render/Koyeb Python containers warm & triggers due price checks
+crons = ["*/10 * * * *"]

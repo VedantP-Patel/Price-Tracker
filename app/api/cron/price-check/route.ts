@@ -105,19 +105,30 @@ export async function GET(request: Request) {
     errors: [] as Array<{ productId: string; error: string; attemptsUsed: number }>,
   };
 
+  const concurrency = Math.max(1, Math.min(5, Number(process.env.SCRAPE_CRON_CONCURRENCY || 3)));
+
   try {
-    for (const productId of uniqueProductIds) {
-      const outcome = await scrapeWithGuards(productId, timeoutMs, retries);
-      result.processed += 1;
-      if (outcome.success) {
-        result.success += 1;
-      } else {
-        result.failed += 1;
-        result.errors.push({
+    for (let i = 0; i < uniqueProductIds.length; i += concurrency) {
+      const chunk = uniqueProductIds.slice(i, i + concurrency);
+      const outcomes = await Promise.all(
+        chunk.map(async (productId) => ({
           productId,
-          error: outcome.error || 'SCRAPE_FAILED',
-          attemptsUsed: outcome.attemptsUsed,
-        });
+          outcome: await scrapeWithGuards(productId, timeoutMs, retries),
+        }))
+      );
+
+      for (const { productId, outcome } of outcomes) {
+        result.processed += 1;
+        if (outcome.success) {
+          result.success += 1;
+        } else {
+          result.failed += 1;
+          result.errors.push({
+            productId,
+            error: outcome.error || 'SCRAPE_FAILED',
+            attemptsUsed: outcome.attemptsUsed,
+          });
+        }
       }
     }
 

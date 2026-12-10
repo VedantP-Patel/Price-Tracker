@@ -9,9 +9,9 @@ Designed to run reliably on **$0 free-tier infrastructure** — zero paid reside
 ## Key Features
 
 - **Multi-Store Price Tracking**: Dedicated adapters for **Amazon** (`.in`, `.com`, `.co.uk`), **Flipkart**, **Croma**, **Reliance Digital**, and official brand flagships (**Apple**, **Samsung**, **Nike**, **Sony India**).
-- **Anti-Bot Resilient Python Scraper**: Uses `curl_cffi` to impersonate Chrome/Safari TLS JA3/JA4 fingerprints and prioritizes embedded hydration JSON (`window.__INITIAL_STATE__`, `__NEXT_DATA__`) + recursive `@graph` Schema.org JSON-LD before falling back to `selectolax.lexbor` CSS selectors.
+- **Anti-Bot Resilient Python Scraper**: Uses `curl_cffi` to impersonate Chrome/Safari TLS JA3/JA4 fingerprints, prioritizes embedded hydration JSON (`window.__INITIAL_STATE__`, `__NEXT_DATA__`) + recursive `@graph` Schema.org JSON-LD before falling back to `selectolax.lexbor` CSS selectors, and optionally escalates to **Cloudflare Browser Run** (`/browser-run/content`, 10 mins/day free) when a site presents a JS/CAPTCHA challenge.
 - **Statistical Price Intelligence**: Deterministic buy/wait/hold signals computed from **historical percentile rank**, **30-day EWMA**, **Z-score**, and **price volatility** — no opaque black-box scores.
-- **Free 15-Minute Scheduling**: Ships with a GitHub Actions workflow ([.github/workflows/price-check-cron.yml](.github/workflows/price-check-cron.yml)) and a Cloudflare Worker ([cloudflare/cron-worker.ts](cloudflare/cron-worker.ts)) to run `/api/cron/price-check` every 15 minutes for free (bypassing Vercel Hobby's 1/day cron limit), plus optional BullMQ + Redis worker support.
+- **Free 10/15-Minute Scheduling & Keep-Alive**: Ships with a Cloudflare Worker ([cloudflare/cron-worker.ts](cloudflare/cron-worker.ts), every 10 minutes — keeps free Render/Koyeb Python containers warm 24/7 and triggers `/api/cron/price-check`) and a GitHub Actions workflow ([.github/workflows/price-check-cron.yml](.github/workflows/price-check-cron.yml)), bypassing Vercel Hobby's 1/day cron limit for `$0`.
 - **Free Unlimited Alert Channels**:
   - **In-App Notification Center** (popover drawer + read/read-all state)
   - **Telegram Bot** (free deep-link `/start <token>` binding via `/api/telegram/webhook`)
