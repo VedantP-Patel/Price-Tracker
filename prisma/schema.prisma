@@ -193,6 +193,7 @@ model TrackedItem {
   // User Alert Thresholds
   targetPrice          Decimal?  @db.Decimal(10, 2)
   thresholdPercentDrop Decimal?  @db.Decimal(5, 2)
+  notifyOnAnyDrop      Boolean   @default(false)
 
   // Notification channels for this specific item
   notifyEmail          Boolean   @default(true)

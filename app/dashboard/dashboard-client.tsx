@@ -287,7 +287,7 @@ export function DashboardClient({
               placeholder="Filter watchlist..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="input py-1.5 pl-8 text-xs sm:w-48"
+              className="input py-1.5 pl-9 text-xs sm:w-52"
             />
           </div>
 

@@ -40,6 +40,7 @@ export async function GET(request: Request) {
       id: item.id,
       targetPrice: item.targetPrice ? Number(item.targetPrice) : null,
       thresholdPercentDrop: item.thresholdPercentDrop ? Number(item.thresholdPercentDrop) : null,
+      notifyOnAnyDrop: item.notifyOnAnyDrop,
       isActive: item.isActive,
       notifyEmail: item.notifyEmail,
       notifyPush: item.notifyPush,
@@ -89,7 +90,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: errorMsg }, { status: 400 });
   }
 
-  const { url, targetPrice, thresholdPercentDrop, targetDropPercent } = parsed.data;
+  const { url, targetPrice, thresholdPercentDrop, targetDropPercent, notifyOnAnyDrop } = parsed.data;
   const effectiveDropPct = thresholdPercentDrop ?? targetDropPercent ?? null;
 
   const platform = detectPlatform(url);
@@ -137,10 +138,12 @@ export async function POST(request: Request) {
       productId: product.id,
       targetPrice: targetPrice ?? null,
       thresholdPercentDrop: effectiveDropPct,
+      notifyOnAnyDrop: notifyOnAnyDrop ?? false,
     },
     update: {
       targetPrice: targetPrice ?? null,
       thresholdPercentDrop: effectiveDropPct,
+      ...(notifyOnAnyDrop !== undefined ? { notifyOnAnyDrop } : {}),
       isActive: true,
     },
   });

@@ -186,6 +186,18 @@ export class NotificationService {
         }
       }
 
+      if (!shouldNotify && item.notifyOnAnyDrop) {
+        const referencePrice = item.lastNotifiedPrice
+          ? Number(item.lastNotifiedPrice)
+          : previousLivePrice;
+
+        if (referencePrice && newPrice < referencePrice) {
+          const dropAmt = referencePrice - newPrice;
+          shouldNotify = true;
+          alertReason = `Price dropped by ₹${dropAmt.toLocaleString('en-IN')} to ₹${newPrice.toLocaleString('en-IN')} (was ₹${referencePrice.toLocaleString('en-IN')}).`;
+        }
+      }
+
       if (!shouldNotify) continue;
 
       const dedupWindowStart = new Date(now.getTime() - NOTIFICATION_DEDUP_MINUTES * 60 * 1000);

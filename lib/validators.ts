@@ -53,11 +53,13 @@ export const createProductSchema = z.object({
     .optional(),
   // Backward-compatible alias accepted by older clients
   targetDropPercent: z.number().positive().max(100).nullable().optional(),
+  notifyOnAnyDrop: z.boolean().optional(),
 });
 
 export const updateTrackedItemSchema = z.object({
   targetPrice: optionalNullablePositiveNumber,
   thresholdPercentDrop: z.number().positive().max(100).nullable().optional(),
+  notifyOnAnyDrop: z.boolean().optional(),
   isActive: z.boolean().optional(),
   notifyEmail: z.boolean().optional(),
   notifyPush: z.boolean().optional(),

@@ -44,6 +44,7 @@ export default async function ProductPage({ params }: Params) {
     id: detail.id,
     targetPrice: detail.targetPrice ? Number(detail.targetPrice) : null,
     thresholdPercentDrop: detail.thresholdPercentDrop ? Number(detail.thresholdPercentDrop) : null,
+    notifyOnAnyDrop: detail.notifyOnAnyDrop,
     notifyEmail: detail.notifyEmail,
     notifyPush: detail.notifyPush,
     isActive: detail.isActive,

@@ -45,6 +45,7 @@ export function AddProductForm({
   const [url, setUrl] = useState(initialUrl);
   const [targetPrice, setTargetPrice] = useState('');
   const [thresholdPercentDrop, setThresholdPercentDrop] = useState('');
+  const [notifyOnAnyDrop, setNotifyOnAnyDrop] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [isExpanded, setIsExpanded] = useState(Boolean(initialUrl));
@@ -75,6 +76,7 @@ export function AddProductForm({
           url: url.trim(),
           targetPrice: parsedTarget,
           thresholdPercentDrop: parsedDrop,
+          notifyOnAnyDrop,
         }),
       });
 
@@ -164,36 +166,48 @@ export function AddProductForm({
           </button>
 
           {isExpanded && (
-            <div className="mt-3 grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/50 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Target Price (₹)
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  step="any"
-                  value={targetPrice}
-                  onChange={(e) => setTargetPrice(e.target.value)}
-                  placeholder="e.g. 49999"
-                  className="input mt-1.5"
-                />
+            <div className="mt-3 space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Target Price (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    step="any"
+                    value={targetPrice}
+                    onChange={(e) => setTargetPrice(e.target.value)}
+                    placeholder="e.g. 49999"
+                    className="input mt-1.5"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Drop Percentage (%)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={100}
+                    step="any"
+                    value={thresholdPercentDrop}
+                    onChange={(e) => setThresholdPercentDrop(e.target.value)}
+                    placeholder="e.g. 10"
+                    className="input mt-1.5"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Drop Percentage (%)
-                </label>
+
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
                 <input
-                  type="number"
-                  min={1}
-                  max={100}
-                  step="any"
-                  value={thresholdPercentDrop}
-                  onChange={(e) => setThresholdPercentDrop(e.target.value)}
-                  placeholder="e.g. 10"
-                  className="input mt-1.5"
+                  type="checkbox"
+                  checked={notifyOnAnyDrop}
+                  onChange={(e) => setNotifyOnAnyDrop(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 accent-teal-600"
                 />
-              </div>
+                Alert me if price drops by any amount from current price
+              </label>
             </div>
           )}
         </div>

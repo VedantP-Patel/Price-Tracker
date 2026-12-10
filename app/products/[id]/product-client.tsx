@@ -15,6 +15,7 @@ type Detail = {
   id: string;
   targetPrice?: number | null;
   thresholdPercentDrop?: number | null;
+  notifyOnAnyDrop: boolean;
   notifyEmail: boolean;
   notifyPush: boolean;
   isActive: boolean;
@@ -44,6 +45,7 @@ export function ProductClient({ detail }: { detail: Detail }) {
   const [thresholdPercentDrop, setThresholdPercentDrop] = useState(
     detail.thresholdPercentDrop ? String(detail.thresholdPercentDrop) : ''
   );
+  const [notifyOnAnyDrop, setNotifyOnAnyDrop] = useState(detail.notifyOnAnyDrop);
   const [notifyEmail, setNotifyEmail] = useState(detail.notifyEmail);
   const [notifyPush, setNotifyPush] = useState(detail.notifyPush);
   const [isActive, setIsActive] = useState(detail.isActive);
@@ -104,6 +106,7 @@ export function ProductClient({ detail }: { detail: Detail }) {
         body: JSON.stringify({
           targetPrice: targetPrice.trim() ? Number(targetPrice) : null,
           thresholdPercentDrop: thresholdPercentDrop.trim() ? Number(thresholdPercentDrop) : null,
+          notifyOnAnyDrop,
           notifyEmail,
           notifyPush,
           isActive,
@@ -328,6 +331,15 @@ export function ProductClient({ detail }: { detail: Detail }) {
         </div>
 
         <div className="flex flex-wrap gap-6 border-t border-slate-200 pt-5 dark:border-slate-800">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-800 dark:text-slate-200">
+            <input
+              type="checkbox"
+              checked={notifyOnAnyDrop}
+              onChange={(e) => setNotifyOnAnyDrop(e.target.checked)}
+              className="h-4 w-4 rounded border-slate-300 accent-teal-600"
+            />
+            Alert on any drop from current price
+          </label>
           <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-800 dark:text-slate-200">
             <input
               type="checkbox"
